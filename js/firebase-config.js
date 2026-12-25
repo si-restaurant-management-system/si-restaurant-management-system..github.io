@@ -7,12 +7,12 @@
 //    GitHub Pages domain under Authentication > Settings > Authorized domains.
 
 export const firebaseConfig = {
-  apiKey: 'REPLACE_WITH_API_KEY',
-  authDomain: 'REPLACE_WITH_PROJECT_ID.firebaseapp.com',
-  projectId: 'REPLACE_WITH_PROJECT_ID',
-  storageBucket: 'REPLACE_WITH_PROJECT_ID.firebasestorage.app',
-  messagingSenderId: 'REPLACE_WITH_SENDER_ID',
-  appId: 'REPLACE_WITH_APP_ID'
+  apiKey: "AIzaSyAuv4Yb8NdW4qZ7gG2BEmZGsgZUoJPQcgs",
+  authDomain: "restaurant-management-sy-e4b2c.firebaseapp.com",
+  projectId: "restaurant-management-sy-e4b2c",
+  storageBucket: "restaurant-management-sy-e4b2c.firebasestorage.app",
+  messagingSenderId: "732986242988",
+  appId: "1:732986242988:web:702862fe1ea09befe72c09"
 };
 
-export const OWNER_EMAIL = 'REPLACE_WITH_OWNER_GMAIL@gmail.com';
+export const OWNER_EMAIL = 'pocketpixelshots@gmail.com';
