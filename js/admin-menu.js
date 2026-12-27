@@ -1,6 +1,6 @@
 // Owner-only menu editing: availability, dishes, photos, restaurant details and bulk import.
 import { backend } from './backend.js';
-import { $, DIETS, el, money, normaliseMenu, toast } from './common.js';
+import { $, DIETS, el, group, money, normaliseMenu, refocusGroup, toast } from './common.js';
 
 const NEW_CATEGORY = '__new__';
 const PHOTO_WIDTH = 500;
@@ -82,7 +82,7 @@ export function initMenuManager({ onError }) {
   let menu = normaliseMenu(null);
   let stock = [];
   const pending = new Set();
-  const view = { search: '', category: 'all' };
+  const view = { search: '', soldOutOnly: false, open: new Set() };
   const dialog = $('#dish-dialog');
   const form = $('#dish-form');
   const fields = form.elements;
@@ -96,7 +96,7 @@ export function initMenuManager({ onError }) {
 
   const save = (change) => backend.updateMenu((current) => change(normaliseMenu(current)));
 
-  // ---------- Inventory table ----------
+  // ---------- Inventory list ----------
 
   async function toggleSoldOut(item) {
     pending.add(item.id);
@@ -109,45 +109,68 @@ export function initMenuManager({ onError }) {
     } finally {
       pending.delete(item.id);
       renderRows();
+      $(`#menu-groups [data-switch="${CSS.escape(item.id)}"]`)?.focus({ preventScroll: true });
     }
   }
 
   function row(item) {
     const soldOut = item.available === false;
-    return el('tr', {},
-      el('td', { class: 'cell-name' }, item.name),
-      el('td', { class: 'cell-category' }, item.category),
-      el('td', { class: 'cell-diet' }, el('span', { class: `dot dot-${item.vegType}` }), DIETS[item.vegType]),
-      el('td', { class: 'cell-price' }, money(item.price, menu.currency)),
-      el('td', { class: 'cell-toggle' },
+    return el('li', { class: 'menu-row' },
+      el('span', { class: 'row-name' },
+        el('span', { class: `dot dot-${item.vegType}`, role: 'img', 'aria-label': DIETS[item.vegType] }), item.name),
+      el('strong', { class: 'row-price' }, money(item.price, menu.currency)),
+      el('span', { class: 'row-toggle' },
         el('button', {
-          type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(soldOut),
+          type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(soldOut), 'data-switch': item.id,
           'aria-label': `${item.name} sold out`, disabled: pending.has(item.id), onclick: () => toggleSoldOut(item)
         }, el('span')),
         el('span', { class: soldOut ? 'sold-out-label' : '' }, soldOut ? 'Sold Out' : 'Available')),
-      el('td', { class: 'cell-action num' },
-        el('button', { type: 'button', class: 'btn btn-outline btn-small', onclick: () => openDialog(item) }, 'Edit')));
+      el('button', {
+        type: 'button', class: 'btn btn-outline btn-small', 'aria-label': `Edit ${item.name}`, onclick: () => openDialog(item)
+      }, 'Edit'));
+  }
+
+  // Categories with the dishes that match the search and the Sold Out filter.
+  function sections() {
+    const term = view.search.trim().toLowerCase();
+    return menu.categories
+      .map((name) => ({
+        name,
+        dishes: menu.items.filter((i) => i.category === name && i.name.toLowerCase().includes(term) &&
+          (!view.soldOutOnly || i.available === false))
+      }))
+      .filter((s) => s.dishes.length);
   }
 
   function renderRows() {
-    const term = view.search.trim().toLowerCase();
-    const items = menu.categories
-      .flatMap((c) => menu.items.filter((i) => i.category === c))
-      .filter((i) => (view.category === 'all' || i.category === view.category) && i.name.toLowerCase().includes(term));
-    $('#menu-rows').replaceChildren(...items.map(row));
-    if (!items.length) {
-      $('#menu-rows').append(el('tr', {}, el('td', { colspan: 6, class: 'empty' },
-        menu.items.length ? 'No dishes match.' : 'No dishes yet.')));
+    const filtering = Boolean(view.search.trim()) || view.soldOutOnly;
+    const visible = sections();
+    $('#menu-groups').replaceChildren(...visible.map(({ name, dishes }) => {
+      const open = filtering || view.open.has(name);
+      const soldOut = dishes.filter((i) => i.available === false).length;
+      const onToggle = () => {
+        if (filtering) return;
+        if (!view.open.delete(name)) view.open.add(name);
+        renderRows();
+        refocusGroup($('#menu-groups'), name);
+      };
+      const meta = `${dishes.length} ${dishes.length === 1 ? 'dish' : 'dishes'}${soldOut ? ` · ${soldOut} sold out` : ''}`;
+      return group({ key: name, title: name, meta, open, onToggle },
+        open && el('ul', { class: 'menu-rows' }, dishes.map(row)));
+    }));
+    if (!visible.length) {
+      $('#menu-groups').append(el('p', { class: 'empty' },
+        !menu.items.length ? 'No dishes yet.' : view.soldOutOnly ? 'Nothing is sold out.' : 'No dishes match.'));
     }
     $('#dish-count').textContent = `${menu.items.length} ${menu.items.length === 1 ? 'dish' : 'dishes'}`;
+    const allOpen = menu.categories.every((c) => view.open.has(c));
+    $('#expand-all').textContent = allOpen ? 'Collapse all' : 'Expand all';
+    $('#expand-all').disabled = filtering;
   }
 
   function render() {
-    if (view.category !== 'all' && !menu.categories.includes(view.category)) view.category = 'all';
-    $('#menu-category').replaceChildren(
-      el('option', { value: 'all' }, 'All categories'),
-      ...menu.categories.map((c) => el('option', { value: c }, c)));
-    $('#menu-category').value = view.category;
+    // A single category has nothing to hide behind.
+    if (menu.categories.length === 1) view.open.add(menu.categories[0]);
     renderRows();
 
     const empty = menu.items.length === 0;
@@ -240,6 +263,7 @@ export function initMenuManager({ onError }) {
         available: fields.available.checked
       };
       const isNew = !editing;
+      view.open.add(category);
       await save((m) => ({
         ...m,
         categories: m.categories.includes(category) ? m.categories : [...m.categories, category],
@@ -331,7 +355,16 @@ Rules: every item "category" must appear in "categories". "price" is a plain num
   // ---------- Events ----------
 
   $('#menu-search').addEventListener('input', (e) => { view.search = e.target.value; renderRows(); });
-  $('#menu-category').addEventListener('change', (e) => { view.category = e.target.value; renderRows(); });
+  $('#sold-out-only').addEventListener('change', (e) => { view.soldOutOnly = e.target.checked; renderRows(); });
+  $('#expand-all').addEventListener('click', () => {
+    const allOpen = menu.categories.every((c) => view.open.has(c));
+    view.open = new Set(allOpen ? [] : menu.categories);
+    renderRows();
+  });
+  // Category headers stick just below the toolbar, whatever its height.
+  new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty('--toolbar-height', `${entry.target.offsetHeight}px`);
+  }).observe($('#menu-toolbar'));
   $('#add-dish').addEventListener('click', () => openDialog());
   form.addEventListener('submit', submit);
   dialog.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dialog.close()));

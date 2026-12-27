@@ -54,6 +54,7 @@
         <a href="#billing" data-view="billing">Quick Billing</a>
         <a href="#menu" data-view="menu" data-owner>Menu Manager</a>
         <a href="#code" data-view="code" data-owner>Staff Code</a>
+        <a href="#gst" data-view="gst" data-owner>GST</a>
       </nav>
       <div class="session">
         <span class="status-dot"></span><span id="session-label"></span>
@@ -63,60 +64,75 @@
     <p class="demo-bar" id="demo-bar" hidden>Demo mode — data stays in this browser. Add your Firebase settings in js/firebase-config.js to go live.</p>
 
     <!-- Quick billing -->
-    <main class="workspace" id="view-billing">
-      <div class="page-heading">
+    <main class="workspace billing" id="view-billing">
+      <div class="billing-head">
         <div>
-          <p class="kicker">COUNTER&nbsp; /&nbsp; SERVICE</p>
           <h1>Quick billing</h1>
-          <p class="muted">Add dishes to the bill, then save and print.</p>
+          <p class="kicker green" data-today-long></p>
         </div>
-        <div class="service-date">
-          <p class="kicker green">CURRENT SERVICE</p>
-          <p data-today-long></p>
+        <div class="segmented" id="billing-tabs" role="group" aria-label="Billing view">
+          <button type="button" data-pane="tables">Tables</button>
+          <button type="button" data-pane="order">Order</button>
+          <button type="button" data-pane="bills">Bills &amp; sales</button>
         </div>
       </div>
 
-      <div class="billing-grid">
-        <section class="card catalog" aria-labelledby="catalog-title">
-          <div class="card-heading">
-            <h2 id="catalog-title">Dish catalog</h2>
-            <span class="count green" id="available-count"></span>
-          </div>
+      <section class="card floor" data-pane-view="tables" aria-labelledby="floor-title">
+        <div class="card-heading">
+          <h2 id="floor-title">Tables</h2>
+          <span class="count" id="floor-summary"></span>
+        </div>
+        <div class="floor-grid" id="floor-grid"></div>
+        <div class="floor-other">
+          <button type="button" class="btn btn-outline btn-large" data-target="Parcel">Parcel order</button>
+          <button type="button" class="btn btn-outline btn-large" data-target="">Counter order (no table)</button>
+        </div>
+      </section>
+
+      <div class="order-pane" id="order-pane" data-pane-view="order">
+        <section class="card catalog" aria-label="Dishes">
           <label class="search">
             <img src="assets/icons/search.svg" alt="">
             <input type="search" id="catalog-search" placeholder="Search dishes" aria-label="Search dishes" autocomplete="off">
           </label>
-          <div class="chips" id="catalog-categories" role="group" aria-label="Category"></div>
-          <div class="dish-grid" id="dish-grid"></div>
+          <div class="catalog-groups" id="catalog-groups"></div>
         </section>
 
+        <button type="button" class="sheet-backdrop" id="sheet-backdrop" aria-label="Close bill" tabindex="-1"></button>
         <section class="card current-bill" id="current-bill" aria-labelledby="bill-title">
-          <div class="card-heading">
-            <h2 id="bill-title">Current bill</h2>
-            <span class="kicker" id="bill-number"></span>
+          <div class="bill-head">
+            <div>
+              <h2 id="bill-title"></h2>
+              <span class="kicker" id="bill-number"></span>
+            </div>
+            <button type="button" class="btn btn-outline btn-small" id="change-table">Change</button>
+            <button type="button" class="btn btn-outline btn-small sheet-only" id="close-bill" aria-label="Close bill">×</button>
           </div>
-          <div class="segmented" id="order-type" role="group" aria-label="Order type">
-            <button type="button" data-type="Dine-In" aria-pressed="true">Table</button>
-            <button type="button" data-type="Parcel" aria-pressed="false">Parcel</button>
+          <div class="bill-scroll">
+            <div id="sent-section">
+              <p class="kicker green">ALREADY ORDERED</p>
+              <ul class="bill-lines" id="sent-lines"></ul>
+            </div>
+            <p class="kicker" id="new-label"></p>
+            <ul class="bill-lines" id="bill-lines"></ul>
           </div>
-          <div class="bill-meta">
-            <select id="table-select" aria-label="Table number"></select>
-            <span id="item-count"></span>
-          </div>
-          <ul class="bill-lines" id="bill-lines"></ul>
-          <div class="bill-total">
-            <span>Total</span>
-            <strong id="bill-total"></strong>
-          </div>
-          <button type="button" class="btn btn-primary btn-block btn-large" id="save-bill">
-            <img src="assets/icons/printer.svg" alt=""> <span>Save &amp; Print Bill</span>
-          </button>
-          <div class="bill-secondary">
-            <button type="button" class="btn btn-outline" id="print-kot">Print KOT</button>
-            <button type="button" class="btn btn-outline" id="clear-bill">Clear bill</button>
+          <div class="bill-foot">
+            <dl class="bill-sums" id="bill-sums"></dl>
+            <button type="button" class="btn btn-green btn-block btn-large" id="send-order"></button>
+            <button type="button" class="btn btn-primary btn-block btn-large" id="save-bill">
+              <img src="assets/icons/printer.svg" alt=""> <span></span>
+            </button>
+            <div class="bill-secondary">
+              <button type="button" class="btn btn-outline" id="print-unpaid">Print unpaid bill</button>
+              <button type="button" class="btn btn-outline" id="print-kot">Print KOT</button>
+              <button type="button" class="btn btn-outline" id="clear-bill">Clear new items</button>
+            </div>
           </div>
         </section>
+        <button type="button" class="view-bill" id="view-bill"></button>
+      </div>
 
+      <div class="bills-pane" data-pane-view="bills">
         <section class="card sales" aria-labelledby="sales-title">
           <p class="kicker green">AT THE COUNTER</p>
           <h2 id="sales-title">Today’s sales</h2>
@@ -125,6 +141,7 @@
             <span class="green" id="sales-count"></span>
           </div>
           <p class="muted sales-split" id="sales-split"></p>
+          <p class="muted sales-split" id="sales-gst" hidden></p>
         </section>
 
         <section class="card recent" aria-labelledby="recent-title">
@@ -140,7 +157,6 @@
           </div>
         </section>
       </div>
-      <a class="view-bill" id="view-bill" href="#current-bill" hidden></a>
     </main>
 
     <!-- Menu manager -->
@@ -157,18 +173,16 @@
       <p class="setup-banner" id="setup-banner" hidden><strong>Set up your menu.</strong> Paste your menu JSON under Initial setup below, or add dishes one at a time.</p>
 
       <section class="card inventory" aria-label="Menu items">
-        <div class="toolbar">
+        <div class="toolbar" id="menu-toolbar">
           <label class="search">
             <img src="assets/icons/search.svg" alt="">
             <input type="search" id="menu-search" placeholder="Search menu" aria-label="Search menu" autocomplete="off">
           </label>
           <span class="count" id="dish-count"></span>
-          <select id="menu-category" aria-label="Filter by category"></select>
+          <label class="check"><input type="checkbox" id="sold-out-only"> Sold out only</label>
+          <button type="button" class="btn btn-outline" id="expand-all">Expand all</button>
         </div>
-        <table class="menu-table">
-          <thead><tr><th>DISH</th><th>CATEGORY</th><th>DIET</th><th>PRICE</th><th>SOLD OUT</th><th class="num">ACTION</th></tr></thead>
-          <tbody id="menu-rows"></tbody>
-        </table>
+        <div id="menu-groups"></div>
       </section>
       <p class="muted footnote">Sold-out dishes remain visible on the QR menu but can’t be added to a bill.</p>
 
@@ -237,6 +251,32 @@
           <p class="muted">Menu Manager and Staff Code stay owner-only.</p>
         </aside>
       </div>
+    </main>
+
+    <!-- GST -->
+    <main class="workspace" id="view-gst" hidden>
+      <div class="page-heading">
+        <div>
+          <p class="kicker">OWNER TOOLS&nbsp; /&nbsp; RESTAURANT PORTAL</p>
+          <h1>GST</h1>
+          <p class="muted">When GST is on, every new bill shows CGST and SGST.</p>
+        </div>
+        <span class="tag">Owner only</span>
+      </div>
+      <form class="card gst-card stack" id="gst-form" novalidate>
+        <label class="check"><input type="checkbox" name="enabled"> Charge GST on bills</label>
+        <label class="field">GSTIN<input name="gstin" maxlength="15" autocomplete="off" placeholder="29ABCDE1234F1Z5"></label>
+        <label class="field">GST rate (%)<input name="rate" type="number" min="0" max="28" step="0.01" inputmode="decimal"></label>
+        <fieldset>
+          <legend>Menu prices</legend>
+          <label class="check"><input type="radio" name="pricing" value="extra"> Add GST on top of menu prices</label>
+          <label class="check"><input type="radio" name="pricing" value="included"> Menu prices already include GST</label>
+        </fieldset>
+        <p class="gst-preview" id="gst-preview" role="status"></p>
+        <p class="form-error" id="gst-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Save GST settings</button>
+        <p class="hint">Confirm your rate with your accountant. Restaurants under the composition scheme can’t charge GST to customers.</p>
+      </form>
     </main>
 
     <footer class="portal-footer">

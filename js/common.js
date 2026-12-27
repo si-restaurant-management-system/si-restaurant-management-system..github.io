@@ -22,7 +22,80 @@ export function el(tag, attrs = {}, ...children) {
 export const dietDot = (vegType) =>
   el('span', { class: `dot dot-${vegType}`, role: 'img', 'aria-label': DIETS[vegType], title: DIETS[vegType] });
 
-export const money = (amount, currency = '₹') => currency + Number(amount).toLocaleString('en-IN');
+export const money = (amount, currency = '₹') => currency + Number(amount).toLocaleString('en-IN', {
+  minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2, maximumFractionDigits: 2
+});
+
+const round2 = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+// CGST and SGST are each half the rate. "included" means menu prices already contain GST.
+export function computeBill(lines, gst) {
+  const subtotal = round2(lines.reduce((sum, l) => sum + l.price * l.qty, 0));
+  if (!gst?.enabled) return { subtotal, gst: null, total: subtotal };
+  const { rate, included, gstin } = gst;
+  const taxable = included ? (subtotal * 100) / (100 + rate) : subtotal;
+  const half = round2((taxable * rate) / 200);
+  return {
+    subtotal,
+    gst: { rate, included, gstin, cgst: half, sgst: half },
+    total: included ? subtotal : round2(subtotal + 2 * half)
+  };
+}
+
+// Combines the same dish ordered in different rounds.
+export function mergeLines(lines) {
+  const merged = new Map();
+  for (const { id, name, price, qty } of lines) {
+    const key = `${id}|${price}`;
+    if (merged.has(key)) merged.get(key).qty += qty;
+    else merged.set(key, { id, name, price, qty });
+  }
+  return [...merged.values()];
+}
+
+export function removeOne(items, line) {
+  const index = items.findLastIndex((i) => i.id === line.id && i.price === line.price);
+  if (index < 0) return items;
+  const remaining = items[index].qty - 1;
+  return items.flatMap((item, i) => (i !== index ? [item] : remaining ? [{ ...item, qty: remaining }] : []));
+}
+
+// ---------- Table sessions (shared by both backends) ----------
+
+export function withRound(current, lines) {
+  const open = current?.status === 'open';
+  const round = open ? current.rounds + 1 : 1;
+  return {
+    status: 'open',
+    sessionId: open ? current.sessionId : String(crypto.getRandomValues(new Uint32Array(2)).join('-')),
+    rounds: round,
+    items: [...(open ? current.items : []), ...lines.map((l) => ({ ...l, round }))]
+  };
+}
+
+export const orderSignature = (items) => items.map((i) => `${i.id}:${i.price}:${i.qty}`).join(',');
+
+export function assertTableUnchanged(table, expected) {
+  if (table?.status === 'open' && (expected === undefined || orderSignature(table.items) === expected)) return;
+  throw Object.assign(new Error('This table changed on another device. Check the bill and try again.'), { code: 'table-changed' });
+}
+
+// A collapsible section. Pass content only when it is open.
+export function group({ key, title, meta, open, onToggle }, content) {
+  return el('section', { class: 'group' },
+    el('button', { type: 'button', class: 'group-head', 'data-group': key, 'aria-expanded': String(open), onclick: onToggle },
+      el('span', { class: 'group-title' }, title),
+      el('span', { class: 'group-meta' }, meta),
+      el('span', { class: 'chevron', 'aria-hidden': 'true' }, '▾')),
+    open && content);
+}
+
+// Re-rendering replaces the header buttons, so put focus back where the user was.
+export function refocusGroup(container, key) {
+  const head = [...container.querySelectorAll('.group-head')].find((h) => h.dataset.group === key);
+  head?.focus({ preventScroll: true });
+  head?.scrollIntoView({ block: 'nearest' });
+}
 
 export function dayKey(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -58,6 +131,12 @@ export function normaliseMenu(data) {
     currency: data?.currency || '₹',
     updatedAt: data?.updatedAt ?? null,
     categories: [...new Set([...(data?.categories ?? []), ...items.map((i) => i.category)])],
-    items
+    items,
+    gst: {
+      enabled: data?.gst?.enabled === true,
+      rate: Number(data?.gst?.rate) || 5,
+      included: data?.gst?.included === true,
+      gstin: data?.gst?.gstin || ''
+    }
   };
 }

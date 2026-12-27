@@ -1,251 +1,356 @@
-// Quick bill builder, receipt / KOT printing and the daily sales summary.
+// Quick billing: tables, order taking in rounds and payment.
 import { backend } from './backend.js';
-import { $, dayKey, dietDot, el, formatDate, formatTime, money, normaliseMenu, toast } from './common.js';
+import {
+  $, computeBill, dietDot, el, group, mergeLines, money, normaliseMenu, orderSignature, refocusGroup, removeOne, toast
+} from './common.js';
+import { initHistory } from './admin-billing-history.js';
+import { billNo, printReceipt } from './receipt.js';
 
-const TABLE_COUNT = 20;
+const TABLES = Array.from({ length: 20 }, (_, i) => `Table ${String(i + 1).padStart(2, '0')}`);
+const POPULAR = '★popular';
+const POPULAR_SIZE = 8;
 
 export function initBilling({ onError }) {
   const state = {
+    role: 'staff',
     menu: normaliseMenu(null),
-    cart: new Map(),
-    orderType: 'Dine-In',
-    table: '',
-    category: 'all',
+    pane: 'tables',
+    // A table name, "Parcel", or "" for a counter order without a table.
+    target: '',
+    // Items not yet sent or saved, kept separately for every target.
+    carts: new Map(),
+    tables: new Map(),
     search: '',
-    saving: false,
-    todayBills: [],
-    // Set only while the owner is looking at an earlier day.
-    history: null
+    // null until the user opens or closes a category.
+    openGroup: null,
+    saving: false
   };
-  let stopToday = null;
-  let stopHistory = null;
+  let stopTables = null;
 
   const price = (amount) => money(amount, state.menu.currency);
-  const cartLines = () => [...state.cart.values()];
-  const total = () => Math.round(cartLines().reduce((sum, l) => sum + l.price * l.qty, 0) * 100) / 100;
-  const nextNumber = () => Math.max(0, ...state.todayBills.map((b) => b.billNumber)) + 1;
+  const isTable = (target = state.target) => TABLES.includes(target);
+  const cartOf = (target = state.target) => state.carts.get(target) ?? new Map();
+  const pending = () => [...cartOf().values()];
+  const session = () => (isTable() ? state.tables.get(state.target) : undefined);
+  const countOf = (lines) => lines.reduce((sum, l) => sum + l.qty, 0);
+  const items = (n) => `${n} ${n === 1 ? 'item' : 'items'}`;
+  const targetName = () => state.target === 'Parcel' ? 'Parcel order' : state.target || 'Counter order';
+
+  const history = initHistory({
+    onError,
+    getMenu: () => state.menu,
+    onToday: () => { renderBill(); if (state.openGroup === null) renderCatalog(); }
+  });
+  const nextNumber = () => Math.max(0, ...history.bills().map((b) => b.billNumber)) + 1;
+
+  // ---------- Navigation ----------
+
+  function showPane(pane) {
+    state.pane = pane;
+    closeSheet();
+    for (const button of $('#billing-tabs').children) button.setAttribute('aria-pressed', String(button.dataset.pane === pane));
+    document.querySelectorAll('[data-pane-view]').forEach((view) => { view.hidden = view.dataset.paneView !== pane; });
+    $('#view-billing').dataset.activePane = pane;
+  }
+
+  function choose(target) {
+    if (state.saving) return;
+    state.target = target;
+    state.search = '';
+    $('#catalog-search').value = '';
+    renderCatalog();
+    renderBill();
+    showPane('order');
+  }
+
+  const openSheet = () => $('#order-pane').classList.add('sheet-open');
+  const closeSheet = () => $('#order-pane').classList.remove('sheet-open');
+
+  // ---------- Tables ----------
+
+  function tableTile(name) {
+    const open = state.tables.get(name);
+    const unsent = countOf([...cartOf(name).values()]);
+    const amount = open ? price(computeBill(open.items, state.menu.gst).total) : '';
+    return el('button', { type: 'button', class: `table-tile${open ? ' occupied' : ''}`, onclick: () => choose(name) },
+      el('strong', {}, name.replace('Table ', 'T')),
+      el('span', {}, open ? 'Occupied' : 'Empty'),
+      open && el('span', { class: 'table-amount' }, amount),
+      unsent > 0 && el('em', {}, `${unsent} not sent`));
+  }
+
+  function renderFloor() {
+    $('#floor-grid').replaceChildren(...TABLES.map(tableTile));
+    const occupied = TABLES.filter((t) => state.tables.has(t)).length;
+    $('#floor-summary').textContent = `${occupied} occupied · ${TABLES.length - occupied} empty`;
+  }
 
   // ---------- Catalog ----------
 
   function changeQuantity(item, delta) {
     if (state.saving) return;
-    const qty = (state.cart.get(item.id)?.qty ?? 0) + delta;
-    if (qty <= 0) state.cart.delete(item.id);
-    else state.cart.set(item.id, { id: item.id, name: item.name, price: item.price, qty });
+    const cart = new Map(cartOf());
+    const qty = (cart.get(item.id)?.qty ?? 0) + delta;
+    if (qty <= 0) cart.delete(item.id);
+    else cart.set(item.id, { id: item.id, name: item.name, price: item.price, qty });
+    state.carts.set(state.target, cart);
     renderBill();
   }
 
   function dishTile(item) {
     const soldOut = item.available === false;
-    return el('button', { type: 'button', class: 'tile', disabled: soldOut, onclick: () => changeQuantity(item, 1) },
-      el('span', { class: 'tile-top' },
-        el('span', { class: 'tile-category' },
-          soldOut ? el('span', { class: 'dot' }) : dietDot(item.vegType),
-          soldOut ? 'Sold out' : item.category),
-        soldOut ? el('span', {}, '—') : el('span', { class: 'tile-add' }, el('img', { src: 'assets/icons/add.svg', alt: 'Add' }))),
-      el('span', { class: 'tile-bottom' }, el('span', {}, item.name), el('span', {}, price(item.price))));
+    return el('button', {
+      type: 'button', class: 'tile', disabled: soldOut, 'data-dish': item.id, onclick: () => changeQuantity(item, 1)
+    },
+      el('span', { class: 'tile-name' }, dietDot(item.vegType), item.name),
+      el('span', { class: 'tile-price' }, price(item.price), soldOut && el('small', {}, 'Sold out')),
+      el('span', { class: 'tile-qty', hidden: true }));
+  }
+
+  function updateBadges() {
+    const cart = cartOf();
+    for (const tile of $('#catalog-groups').querySelectorAll('[data-dish]')) {
+      const qty = cart.get(tile.dataset.dish)?.qty;
+      const badge = tile.querySelector('.tile-qty');
+      badge.hidden = !qty;
+      badge.textContent = qty ? `× ${qty}` : '';
+    }
+  }
+
+  // The dishes sold most today, so regular orders need no browsing.
+  function popularItems() {
+    const sold = new Map();
+    for (const line of history.bills().flatMap((b) => b.items)) sold.set(line.id, (sold.get(line.id) ?? 0) + line.qty);
+    return [...sold.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([id]) => state.menu.items.find((i) => i.id === id && i.available !== false))
+      .filter(Boolean)
+      .slice(0, POPULAR_SIZE);
   }
 
   function renderCatalog() {
     const { menu } = state;
-    if (state.category !== 'all' && !menu.categories.includes(state.category)) state.category = 'all';
-    $('#catalog-categories').replaceChildren(...['all', ...menu.categories].map((name) =>
-      el('button', {
-        type: 'button', 'aria-pressed': String(state.category === name),
-        onclick: () => { state.category = name; renderCatalog(); }
-      }, name === 'all' ? 'All dishes' : name)));
-
     const term = state.search.trim().toLowerCase();
-    const items = menu.categories
-      .flatMap((c) => menu.items.filter((i) => i.category === c))
-      .filter((i) => (state.category === 'all' || i.category === state.category) && i.name.toLowerCase().includes(term));
-    $('#dish-grid').replaceChildren(...items.map(dishTile));
-    if (!items.length) $('#dish-grid').append(el('p', { class: 'empty' }, 'No dishes found.'));
-    $('#available-count').textContent = `${menu.items.filter((i) => i.available !== false).length} available`;
+    const sections = menu.categories
+      .map((name) => ({
+        key: name, title: name,
+        dishes: menu.items.filter((i) => i.category === name && i.name.toLowerCase().includes(term))
+      }))
+      .filter((s) => s.dishes.length);
+    const popular = term ? [] : popularItems();
+    if (popular.length) sections.unshift({ key: POPULAR, title: 'Popular today', dishes: popular });
+
+    const openKey = state.openGroup ?? sections[0]?.key;
+    $('#catalog-groups').replaceChildren(...sections.map(({ key, title, dishes }) => {
+      // While searching every match is shown; otherwise one category is open at a time.
+      const open = Boolean(term) || key === openKey;
+      const onToggle = () => {
+        if (term) return;
+        state.openGroup = open ? '' : key;
+        renderCatalog();
+        refocusGroup($('#catalog-groups'), key);
+      };
+      return group({ key, title, meta: items(dishes.length), open, onToggle },
+        open && el('div', { class: 'dish-grid' }, dishes.map(dishTile)));
+    }));
+    if (!sections.length) $('#catalog-groups').append(el('p', { class: 'empty' }, 'No dishes found.'));
+    updateBadges();
   }
 
   // ---------- Current bill ----------
 
-  function billLine(line) {
-    const step = (delta, label, symbol) => el('button', {
-      type: 'button', 'aria-label': `${label} ${line.name}`, onclick: () => changeQuantity(line, delta)
-    }, symbol);
+  function stepButton(label, symbol, onclick) {
+    return el('button', { type: 'button', 'aria-label': label, onclick }, symbol);
+  }
+
+  function billLine(line, controls) {
     return el('li', {},
       el('div', { class: 'line-name' }, el('strong', {}, line.name), el('small', {}, `${price(line.price)} each`)),
-      el('div', { class: 'stepper' }, step(-1, 'Remove one', '−'), el('span', {}, String(line.qty)), step(1, 'Add one', '+')),
+      controls,
       el('strong', { class: 'line-total' }, price(line.price * line.qty)));
   }
 
-  function renderBill() {
-    const lines = cartLines();
-    const count = lines.reduce((sum, l) => sum + l.qty, 0);
-    $('#bill-number').textContent = `BILL #${String(nextNumber()).padStart(3, '0')}`;
-    $('#bill-lines').replaceChildren(...(lines.length
-      ? lines.map(billLine)
-      : [el('li', { class: 'empty' }, 'Tap a dish to add it to the bill.')]));
-    $('#item-count').textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
-    $('#bill-total').textContent = price(total());
-    $('#table-select').hidden = state.orderType === 'Parcel';
-    $('#table-select').value = state.table;
-    for (const button of $('#order-type').children) {
-      button.setAttribute('aria-pressed', String(button.dataset.type === state.orderType));
-    }
-    for (const id of ['#save-bill', '#print-kot', '#clear-bill']) $(id).disabled = !lines.length || state.saving;
-    $('#save-bill span').textContent = state.saving ? 'Saving…' : 'Save & Print Bill';
-    $('#view-bill').hidden = !lines.length;
-    $('#view-bill').textContent = `${count} ${count === 1 ? 'item' : 'items'} · ${price(total())} · View bill ↓`;
+  const newLine = (line) => billLine(line, el('div', { class: 'stepper' },
+    stepButton(`Remove one ${line.name}`, '−', () => changeQuantity(line, -1)),
+    el('span', {}, String(line.qty)),
+    stepButton(`Add one ${line.name}`, '+', () => changeQuantity(line, 1))));
+
+  const sentLine = (line) => billLine(line, el('div', { class: 'sent-qty' },
+    el('span', {}, `× ${line.qty}`),
+    state.role === 'owner' && el('button', {
+      type: 'button', class: 'remove-sent', 'aria-label': `Remove ordered ${line.name}`, onclick: () => removeSent(line)
+    }, '−')));
+
+  function sums(totals) {
+    const row = (label, amount, className) => el('div', { class: className }, el('dt', {}, label), el('dd', {}, price(amount)));
+    const { gst } = totals;
+    const taxes = gst ? [row(`CGST ${gst.rate / 2}%`, gst.cgst), row(`SGST ${gst.rate / 2}%`, gst.sgst)] : [];
+    return [
+      gst && !gst.included && row('Subtotal', totals.subtotal),
+      ...(gst && !gst.included ? taxes : []),
+      row('Total', totals.total, 'grand'),
+      gst?.included && el('div', { class: 'sum-note' }, el('dt', {}, 'Includes GST'), el('dd', {}, price(gst.cgst + gst.sgst)))
+    ].filter(Boolean);
   }
 
-  function draftBill() {
+  function renderBill() {
+    const fresh = pending();
+    const open = session();
+    const table = isTable();
+    const sent = mergeLines(open?.items ?? []);
+    const all = [...(open?.items ?? []), ...fresh];
+    const totals = computeBill(all, state.menu.gst);
+    const rounds = open ? `${open.rounds} ${open.rounds === 1 ? 'round' : 'rounds'}` : '';
+
+    $('#bill-title').textContent = targetName();
+    $('#bill-number').textContent = table ? (open ? `OCCUPIED · ${rounds.toUpperCase()}` : 'EMPTY') : `BILL ${billNo(nextNumber())}`;
+    $('#sent-section').hidden = !open;
+    $('#sent-lines').replaceChildren(...sent.map(sentLine));
+    $('#new-label').textContent = open ? 'NEW ROUND' : 'ITEMS';
+    $('#bill-lines').replaceChildren(...(fresh.length
+      ? fresh.map(newLine)
+      : [el('li', { class: 'empty' }, open ? 'Tap dishes to add another round.' : 'Tap a dish to add it.')]));
+    $('#bill-sums').replaceChildren(...sums(totals));
+
+    $('#send-order').hidden = !table;
+    $('#send-order').disabled = !fresh.length || state.saving;
+    $('#send-order').textContent = open ? 'Add round & print KOT' : 'Send order & print KOT';
+    $('#save-bill').disabled = !all.length || state.saving;
+    $('#save-bill span').textContent = state.saving ? 'Saving…' : table ? 'Bill paid · Print' : 'Save & Print Bill';
+    $('#print-unpaid').hidden = !table;
+    $('#print-unpaid').disabled = !all.length;
+    $('#print-kot').hidden = table;
+    $('#print-kot').disabled = !fresh.length;
+    $('#clear-bill').disabled = !fresh.length || state.saving;
+
+    $('#view-bill').textContent = `${targetName()} · ${items(countOf(all))} · ${price(totals.total)} · View bill ▴`;
+    updateBadges();
+    renderFloor();
+  }
+
+  // ---------- Actions ----------
+
+  // The current order as a bill, with GST as configured right now.
+  function draft(lines, target = state.target) {
     return {
-      orderType: state.orderType,
-      table: state.orderType === 'Parcel' ? '' : state.table,
-      items: cartLines().map((l) => ({ ...l })),
-      total: total()
+      orderType: target === 'Parcel' ? 'Parcel' : 'Dine-In',
+      table: isTable(target) ? target : '',
+      items: lines.map((l) => ({ ...l })),
+      ...computeBill(lines, state.menu.gst)
     };
   }
 
-  const orderLabel = (bill) => (bill.orderType === 'Parcel' ? 'Parcel' : bill.table || 'Dine-In');
+  const print = (bill, kind) => printReceipt(bill, { kind, menu: state.menu });
 
-  // ---------- Printing ----------
-
-  function print(bill, { kot = false } = {}) {
-    const number = bill.billNumber ? `#${String(bill.billNumber).padStart(3, '0')}` : '';
-    const when = bill.createdAt ?? new Date();
-    $('#receipt').replaceChildren(
-      el('h1', {}, kot ? 'KITCHEN ORDER' : state.menu.restaurantName),
-      el('p', { class: 'receipt-meta' }, [number && `Bill ${number}`, orderLabel(bill)].filter(Boolean).join('  ·  ')),
-      el('p', { class: 'receipt-meta' }, `${formatDate(when)}, ${formatTime(when)}`),
-      el('table', {},
-        el('thead', {}, el('tr', {}, el('th', {}, 'Item'), el('th', {}, 'Qty'), !kot && el('th', {}, 'Amount'))),
-        el('tbody', {}, bill.items.map((l) => el('tr', {},
-          el('td', {}, l.name, !kot && el('small', {}, `${price(l.price)} each`)),
-          el('td', {}, String(l.qty)),
-          !kot && el('td', {}, price(l.price * l.qty)))))),
-      !kot && el('p', { class: 'receipt-total' }, el('span', {}, 'TOTAL'), el('span', {}, price(bill.total))),
-      !kot && el('p', { class: 'receipt-thanks' }, 'Thank you! Visit again.'));
-    window.print();
-  }
-
-  // ---------- Sales summary and ledger ----------
-
-  function renderSales() {
-    const past = state.history;
-    const bills = past ? past.bills : state.todayBills;
-    const parcels = bills.filter((b) => b.orderType === 'Parcel').length;
-    $('#sales-title').textContent = past ? `Sales on ${formatDate(past.date)}` : 'Today’s sales';
-    $('#recent-title').textContent = past ? 'Bills' : 'Recent bills';
-    $('#sales-total').textContent = price(bills.reduce((sum, b) => sum + b.total, 0));
-    $('#sales-count').textContent = `${bills.length} ${bills.length === 1 ? 'bill' : 'bills'} closed`;
-    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-    $('#sales-split').textContent = `${plural(bills.length - parcels, 'table order')}  ·  ${plural(parcels, 'parcel order')}`;
-    $('#bill-rows').replaceChildren(...bills.map((bill) => el('tr', {},
-      el('td', {}, el('strong', {}, `#${String(bill.billNumber).padStart(3, '0')}`)),
-      el('td', {}, orderLabel(bill)),
-      el('td', {}, formatTime(bill.createdAt)),
-      el('td', { class: 'num' }, el('strong', {}, price(bill.total))),
-      el('td', { class: 'num' }, el('button', {
-        type: 'button', class: 'btn btn-outline btn-small',
-        'aria-label': `Re-print bill ${bill.billNumber}`, onclick: () => print(bill)
-      }, 'Print')))));
-    if (!bills.length) {
-      $('#bill-rows').append(el('tr', {}, el('td', { colspan: 5, class: 'empty' }, past ? 'No bills on this day.' : 'No bills yet today.')));
-    }
-  }
-
-  function watch(date, apply) {
-    return backend.watchBills(date, apply, (error) => onError(error, 'Could not load bills.'));
-  }
-
-  function showDay(value) {
-    stopHistory?.();
-    stopHistory = null;
-    state.history = null;
-    if (value && value !== dayKey()) {
-      const date = new Date(`${value}T00:00:00`);
-      state.history = { date, bills: [] };
-      stopHistory = watch(date, (bills) => { state.history.bills = bills; renderSales(); });
-    }
-    renderSales();
-  }
-
-  // ---------- Events ----------
-
-  $('#table-select').append(
-    el('option', { value: '' }, 'No table'),
-    ...Array.from({ length: TABLE_COUNT }, (_, i) => {
-      const name = `Table ${String(i + 1).padStart(2, '0')}`;
-      return el('option', { value: name }, name);
-    }));
-  $('#table-select').addEventListener('change', (e) => { state.table = e.target.value; });
-  $('#order-type').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-type]');
-    if (!button || state.saving) return;
-    state.orderType = button.dataset.type;
-    renderBill();
-  });
-  $('#catalog-search').addEventListener('input', (e) => { state.search = e.target.value; renderCatalog(); });
-  $('#clear-bill').addEventListener('click', () => { state.cart.clear(); renderBill(); });
-  $('#print-kot').addEventListener('click', () => print(draftBill(), { kot: true }));
-  $('#view-bill').addEventListener('click', (event) => {
-    event.preventDefault();
-    $('#current-bill').scrollIntoView({ behavior: 'smooth' });
-  });
-  $('#bill-date').addEventListener('change', (e) => showDay(e.target.value));
-  $('#save-bill').addEventListener('click', async () => {
-    if (!state.cart.size || state.saving) return;
-    const bill = draftBill();
+  async function whileSaving(failure, work) {
     state.saving = true;
     renderBill();
-    let saved;
     try {
-      saved = await backend.createBill(bill, nextNumber());
-      state.cart.clear();
-      state.table = '';
+      await work();
     } catch (error) {
-      onError(error, 'The bill was not saved.');
+      if (error.code === 'table-changed') toast(error.message);
+      else onError(error, failure);
     } finally {
       state.saving = false;
       renderBill();
     }
-    if (saved) {
-      toast(`Bill #${String(saved.billNumber).padStart(3, '0')} saved.`);
-      print(saved);
-    }
+  }
+
+  function sendOrder() {
+    const { target } = state;
+    const lines = pending();
+    if (!lines.length || state.saving) return;
+    whileSaving('The order was not sent.', async () => {
+      const table = await backend.addRound(target, lines);
+      state.tables.set(target, table);
+      state.carts.delete(target);
+      toast(`${target}: order sent.`);
+      print({ orderType: 'Dine-In', table: target, items: lines, round: table.rounds }, 'kot');
+      showPane('tables');
+    });
+  }
+
+  function payBill() {
+    const { target } = state;
+    const open = session();
+    const fresh = pending();
+    if (state.saving || (!open && !fresh.length)) return;
+    if (open && fresh.length && !confirm(`${items(countOf(fresh))} not sent to the kitchen yet. Include in this bill?`)) return;
+
+    whileSaving('The bill was not saved.', async () => {
+      const saved = open
+        ? await backend.settleTable({
+          name: target, extra: fresh, expected: orderSignature(open.items),
+          makeBill: (lines) => draft(lines, target), firstNumber: nextNumber()
+        })
+        : await backend.createBill(draft(fresh, target), nextNumber());
+      state.carts.delete(target);
+      if (open) state.tables.delete(target);
+      toast(`Bill ${billNo(saved.billNumber)} saved.`);
+      print(saved, 'bill');
+      if (isTable(target)) showPane('tables');
+      else closeSheet();
+    });
+  }
+
+  function removeSent(line) {
+    const { target } = state;
+    if (state.saving || !confirm(`Remove one ${line.name} from ${target}?`)) return;
+    whileSaving('The item was not removed.', () => backend.editTable(target, (list) => removeOne(list, line)));
+  }
+
+  // ---------- Events ----------
+
+  $('#billing-tabs').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-pane]');
+    if (button) showPane(button.dataset.pane);
   });
+  document.querySelectorAll('[data-target]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.target)));
+  $('#change-table').addEventListener('click', () => showPane('tables'));
+  $('#catalog-search').addEventListener('input', (e) => { state.search = e.target.value; renderCatalog(); });
+  $('#view-bill').addEventListener('click', openSheet);
+  $('#close-bill').addEventListener('click', closeSheet);
+  $('#sheet-backdrop').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+  $('#send-order').addEventListener('click', sendOrder);
+  $('#save-bill').addEventListener('click', payBill);
+  $('#print-unpaid').addEventListener('click', () => print(draft([...(session()?.items ?? []), ...pending()]), 'unpaid'));
+  $('#print-kot').addEventListener('click', () => print(draft(pending()), 'kot'));
+  $('#clear-bill').addEventListener('click', () => { state.carts.delete(state.target); renderBill(); });
 
   renderBill();
+  showPane('tables');
 
   return {
     setMenu(menu) {
       state.menu = menu;
-      // Keep the open bill in step with price and Sold Out changes made elsewhere.
-      const removed = [];
-      for (const [id, line] of state.cart) {
-        const item = menu.items.find((i) => i.id === id);
-        if (!item || item.available === false) {
-          state.cart.delete(id);
-          removed.push(line.name);
-        } else {
-          state.cart.set(id, { ...line, name: item.name, price: item.price });
+      // Keep unsent items in step with price and Sold Out changes made elsewhere.
+      const removed = new Set();
+      for (const cart of state.carts.values()) {
+        for (const [id, line] of cart) {
+          const item = menu.items.find((i) => i.id === id);
+          if (!item || item.available === false) {
+            cart.delete(id);
+            removed.add(line.name);
+          } else {
+            cart.set(id, { ...line, name: item.name, price: item.price });
+          }
         }
       }
-      if (removed.length) toast(`Removed from the bill (no longer available): ${removed.join(', ')}`);
+      if (removed.size) toast(`Removed from the order (no longer available): ${[...removed].join(', ')}`);
       renderCatalog();
       renderBill();
-      renderSales();
+      history.render();
     },
     // Called after sign-in and again when the date changes.
-    start() {
-      stopToday?.();
-      $('#bill-date').max = dayKey();
-      $('#bill-date').value = dayKey();
-      showDay(null);
-      stopToday = watch(new Date(), (bills) => {
-        state.todayBills = bills;
+    start(role) {
+      state.role = role;
+      history.start();
+      stopTables?.();
+      stopTables = backend.watchTables((tables) => {
+        state.tables = tables;
         renderBill();
-        renderSales();
-      });
+      }, (error) => onError(error, 'Could not load tables. Check that the latest firestore.rules are published.'));
     }
   };
 }

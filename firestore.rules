@@ -32,6 +32,33 @@ service cloud.firestore {
       allow update, delete: if isOwner();
     }
 
+    // Occupied tables. Staff can add rounds and close a table with a matching bill,
+    // but only the Owner can remove items that were already ordered.
+    match /tables/{tableId} {
+      function keepsOrder() {
+        return request.resource.data.sessionId == resource.data.sessionId
+          && request.resource.data.items.size() >= resource.data.items.size()
+          && request.resource.data.items[0:resource.data.items.size()] == resource.data.items;
+      }
+      function seats() {
+        return resource.data.status == "free" && request.resource.data.status == "open";
+      }
+      function addsRound() {
+        return resource.data.status == "open" && request.resource.data.status == "open" && keepsOrder();
+      }
+      function settles() {
+        let bill = getAfter(/databases/$(database)/documents/orders/$(request.resource.data.billId)).data;
+        return resource.data.status == "open" && request.resource.data.status == "free" && keepsOrder()
+          && bill.sessionId == resource.data.sessionId
+          && bill.items == request.resource.data.items;
+      }
+
+      allow read: if isOwner() || isValidStaff();
+      allow create: if isOwner() || (isValidStaff() && request.resource.data.status == "open");
+      allow update: if isOwner() || (isValidStaff() && (seats() || addsRound() || settles()));
+      allow delete: if isOwner();
+    }
+
     // Staff 6-Digit Daily Code: Strictly Owner only
     match /private/staffAccess {
       allow read, write: if isOwner();

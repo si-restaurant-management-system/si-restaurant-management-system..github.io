@@ -1,5 +1,5 @@
 import { firebaseConfig, OWNER_EMAIL } from './firebase-config.js';
-import { FIREBASE_CDN, dayKey, dayRange } from './common.js';
+import { FIREBASE_CDN, assertTableUnchanged, dayKey, dayRange, withRound } from './common.js';
 
 const [
   { initializeApp },
@@ -88,27 +88,77 @@ export async function uploadPhoto(itemId, blob) {
   return getDownloadURL(target);
 }
 
-export async function createBill(bill, firstNumber) {
-  const day = dayKey();
+// The rules reject staff writes based on stale data, so losing a race also
+// surfaces as permission-denied. Running the transaction again reads fresh data.
+async function transact(run) {
   for (let attempt = 1; ; attempt++) {
     try {
-      // Order ids are "<day>-<bill number>", so two counters can never claim the same number.
-      return await runTransaction(db, async (transaction) => {
-        let billNumber = firstNumber;
-        let target;
-        for (;;) {
-          target = doc(db, 'orders', `${day}-${billNumber}`);
-          if (!(await transaction.get(target)).exists()) break;
-          billNumber++;
-        }
-        transaction.set(target, { ...bill, billNumber, createdBy: auth.currentUser.uid, createdAt: serverTimestamp() });
-        return { ...bill, billNumber, createdAt: new Date() };
-      });
+      return await runTransaction(db, run);
     } catch (error) {
-      // Staff can't overwrite bills, so losing a race also surfaces as permission-denied.
       if (error.code !== 'permission-denied' || attempt === 3) throw error;
     }
   }
+}
+
+// Order ids are "<day>-<bill number>", so two counters can never claim the same number.
+async function claimNumber(transaction, firstNumber) {
+  const day = dayKey();
+  for (let billNumber = firstNumber; ; billNumber++) {
+    const target = doc(db, 'orders', `${day}-${billNumber}`);
+    if (!(await transaction.get(target)).exists()) return { billNumber, target };
+  }
+}
+
+const stamped = (bill) => ({ ...bill, createdBy: auth.currentUser.uid, createdAt: serverTimestamp() });
+
+export function createBill(bill, firstNumber) {
+  return transact(async (transaction) => {
+    const { billNumber, target } = await claimNumber(transaction, firstNumber);
+    transaction.set(target, stamped({ ...bill, billNumber }));
+    return { ...bill, billNumber, createdAt: new Date() };
+  });
+}
+
+const tableRef = (name) => doc(db, 'tables', name);
+
+export function watchTables(onTables, onError) {
+  return onSnapshot(query(collection(db, 'tables'), where('status', '==', 'open')),
+    (snapshot) => onTables(new Map(snapshot.docs.map((d) => [d.id, d.data()]))), onError);
+}
+
+export function addRound(name, lines) {
+  return transact(async (transaction) => {
+    const next = withRound((await transaction.get(tableRef(name))).data(), lines);
+    transaction.set(tableRef(name), { ...next, updatedAt: serverTimestamp() });
+    return next;
+  });
+}
+
+// Creates the paid bill and frees the table together.
+export function settleTable({ name, extra, expected, makeBill, firstNumber }) {
+  return transact(async (transaction) => {
+    const table = (await transaction.get(tableRef(name))).data();
+    assertTableUnchanged(table, expected);
+    const items = extra.length ? withRound(table, extra).items : table.items;
+    const { billNumber, target } = await claimNumber(transaction, firstNumber);
+    const bill = { ...makeBill(items), billNumber, sessionId: table.sessionId };
+    transaction.set(target, stamped(bill));
+    transaction.set(tableRef(name), {
+      status: 'free', sessionId: table.sessionId, rounds: table.rounds, items, billId: target.id, updatedAt: serverTimestamp()
+    });
+    return { ...bill, createdAt: new Date() };
+  });
+}
+
+// Owner only: change what has already been ordered. An empty order frees the table.
+export function editTable(name, change) {
+  return runTransaction(db, async (transaction) => {
+    const table = (await transaction.get(tableRef(name))).data();
+    assertTableUnchanged(table);
+    const items = change(table.items);
+    if (items.length) transaction.set(tableRef(name), { ...table, items, updatedAt: serverTimestamp() });
+    else transaction.delete(tableRef(name));
+  });
 }
 
 export function watchBills(date, onBills, onError) {

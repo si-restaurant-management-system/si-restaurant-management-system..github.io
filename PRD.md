@@ -69,6 +69,7 @@ Because there is no backend server:
   3. App validates JSON structure (`categories`, `items`, numeric `price`, valid `vegType`) and writes `config/menu` in 1 Firestore `setDoc()` call.
 
 #### C. Menu Management *(Owner Only)*
+- **Category-wise list:** Dishes are grouped into collapsible categories (collapsed by default, with sticky headers), plus search, **Sold out only** and **Expand all**.
 - **1-Tap Sold Out Toggle:** Quick switch beside every dish to mark `available: true/false`.
 - **Add / Edit / Delete Item by Category:**
   - Fields: `name`, `category`, `price (₹)`, `vegType`, `description`, `available`.
@@ -78,14 +79,18 @@ Because there is no backend server:
     3. **No Photo (`null`):** Compact text-only menu row.
 
 #### D. Quick Billing & Daily Sales Summary *(Owner & Staff)*
-- **Quick Bill Builder:**
-  - Tap available menu items (with `+` / `-` quantity controls) + optional table number / `"Parcel"` toggle.
-  - Auto-calculates item subtotals and total (`₹`).
-  - Saves bill to `orders/{orderId}` (`addDoc()`).
+- Three views: **Tables**, **Order** and **Bills & sales**. On phones and tablets the bill opens as a slide-up sheet.
+- **Tables:** 20 tables shown as **Empty** or **Occupied** (with running amount), plus **Parcel** and **Counter (no table)** orders.
+- **Order:**
+  - One category open at a time, a **Popular today** group, search, and `+` / `-` quantity controls.
+  - **Table orders:** *Send order / Add round & print KOT* saves the round in `tables/{table}`; later rounds are appended. *Bill paid · Print* creates the bill and frees the table. An unpaid copy can be printed first.
+  - **Parcel / counter orders:** *Save & Print Bill* in one step.
+  - Only the Owner can remove items already ordered.
+- **GST** *(Owner setting)*: on/off, GSTIN, rate, and whether menu prices include GST. When on, every new bill shows CGST + SGST.
 - **Browser Print Bill / KOT:**
   - Formatted CSS `@media print` receipt layout (works with standard printers or Bluetooth thermal receipt printers via browser print).
 - **Today's Sales Summary:**
-  - Queries today's orders (`createdAt >= startOfToday`) to display **Total Orders Today** and **Total Revenue (₹)** + list of today's bills with a re-print button.
+  - Queries today's orders (`createdAt >= startOfToday`) to display **Total Orders Today**, **Total Revenue (₹)** and GST collected + list of today's bills with a re-print button.
 
 #### E. Staff 6-Digit Code Manager *(Owner Only)*
 - Displays current 6-digit Staff Code, expiry time, and a **"Generate New 6-Digit Code"** button.
@@ -130,6 +135,7 @@ restaurant-template/
   "currency": "₹",
   "updatedAt": "2025-05-01T09:00:00Z",
   "categories": ["Tiffin", "Dosas", "Meals & Rice", "Beverages"],
+  "gst": { "enabled": true, "rate": 5, "included": false, "gstin": "29ABCDE1234F1Z5" },
   "items": [
     {
       "id": "item_001",
@@ -145,22 +151,37 @@ restaurant-template/
 }
 ```
 
-### 5.2 `orders/{orderId}` (Collection)
+### 5.2 `orders/{yyyy-mm-dd-billNumber}` (Paid Bills)
 ```json
 {
   "billNumber": 102,
   "orderType": "Dine-In",
-  "table": "Table 3",
+  "table": "Table 03",
   "items": [
-    { "id": "item_001", "name": "Ghee Masala Dosa", "price": 85, "qty": 2 }
+    { "id": "item_001", "name": "Ghee Masala Dosa", "price": 85, "qty": 2, "round": 1 }
   ],
-  "total": 170,
+  "subtotal": 170,
+  "gst": { "rate": 5, "included": false, "gstin": "29ABCDE1234F1Z5", "cgst": 4.25, "sgst": 4.25 },
+  "total": 178.5,
   "createdBy": "staff_uid_or_owner_uid",
   "createdAt": "ServerTimestamp"
 }
 ```
+`gst` is `null` when GST is off. Table bills also carry the table's `sessionId`.
 
-### 5.3 `private/staffAccess` (Single Document — Owner Read/Write Only)
+### 5.3 `tables/{tableName}` (Table Sessions)
+```json
+{
+  "status": "open",
+  "sessionId": "random-id",
+  "rounds": 2,
+  "items": [ { "id": "item_001", "name": "Ghee Masala Dosa", "price": 85, "qty": 2, "round": 1 } ],
+  "updatedAt": "ServerTimestamp"
+}
+```
+`status` becomes `"free"` (with `billId`) once paid.
+
+### 5.4 `private/staffAccess` (Single Document — Owner Read/Write Only)
 ```json
 {
   "code": "482910",
@@ -168,7 +189,7 @@ restaurant-template/
 }
 ```
 
-### 5.4 `staff_sessions/{uid}` (Active Staff Devices)
+### 5.5 `staff_sessions/{uid}` (Active Staff Devices)
 ```json
 {
   "code": "482910",
@@ -180,7 +201,9 @@ restaurant-template/
 
 ## 6. Security Rules
 
-### 6.1 `firestore.rules`
+The published rules are in [`firestore.rules`](firestore.rules). They also cover `tables/{tableName}`: staff can add rounds and close a table with a matching bill, but only the Owner can remove ordered items or delete a table.
+
+### 6.1 `firestore.rules` (core access)
 ```javascript
 rules_version = '2';
 service cloud.firestore {
@@ -283,4 +306,4 @@ service firebase.storage {
 - **Customer Self-Ordering:** Allow customers to place table orders directly from `index.html` (via Anonymous Auth + rate-limiting/App Check).
 - **Kitchen Display & Order Status Workflow:** Live status progression (`pending` → `preparing` → `served` → `paid`) across kitchen & cashier tablets via `onSnapshot()`.
 - **Multi-Language Support:** Regional South Indian language toggles (Kannada, Tamil, Telugu, Malayalam) for menu item names.
-- **GST / Tax & Discount Configuration:** Configurable CGST/SGST line items on printed bills.
+- **Discounts:** Configurable discount lines on printed bills.

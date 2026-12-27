@@ -77,7 +77,8 @@ function highlightTab() {
 }
 
 function showHeader() {
-  const { restaurantName, tagline, timings } = state.menu;
+  const { restaurantName, tagline, timings, gst } = state.menu;
+  if (gst.enabled) $('#gst-note').textContent = gst.included ? ' (INCL. GST)' : ` + ${gst.rate}% GST`;
   document.title = `${restaurantName} — Menu`;
   $('#restaurant-name').textContent = restaurantName;
   for (const [id, text] of [['#tagline', tagline], ['#timings', timings]]) {

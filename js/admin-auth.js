@@ -2,6 +2,7 @@
 import { backend } from './backend.js';
 import { $, DEMO, dayKey, el, formatDate, formatTime, normaliseMenu, toast } from './common.js';
 import { initBilling } from './admin-billing.js';
+import { initGst } from './admin-gst.js';
 import { initMenuManager } from './admin-menu.js';
 
 const NOTICE_KEY = 'rbs.notice';
@@ -26,6 +27,7 @@ function onError(error, message) {
 
 const billing = initBilling({ onError });
 const menuManager = initMenuManager({ onError });
+const gstSettings = initGst({ onError });
 
 function showDates() {
   const long = `${formatDate(new Date(), { weekday: 'short' })}, ${formatDate(new Date())}`.toUpperCase();
@@ -39,6 +41,7 @@ function applyMenu(data) {
   document.querySelectorAll('[data-restaurant-name]').forEach((node) => { node.textContent = menu.restaurantName; });
   billing.setMenu(menu);
   menuManager.setMenu(menu);
+  gstSettings.setMenu(menu);
 }
 
 // ---------- Staff code ----------
@@ -93,9 +96,8 @@ $('#new-code').addEventListener('click', async (event) => {
 function route() {
   if (!role) return;
   const requested = location.hash.slice(1);
-  // "#current-bill" is an in-page link inside Quick Billing.
-  const view = role === 'owner' && ['menu', 'code'].includes(requested) ? requested : 'billing';
-  for (const name of ['billing', 'menu', 'code']) $(`#view-${name}`).hidden = name !== view;
+  const view = role === 'owner' && ['menu', 'code', 'gst'].includes(requested) ? requested : 'billing';
+  for (const name of ['billing', 'menu', 'code', 'gst']) $(`#view-${name}`).hidden = name !== view;
   for (const tab of $('#portal-tabs').children) {
     tab.toggleAttribute('aria-current', tab.dataset.view === view);
   }
@@ -108,8 +110,10 @@ function enterPortal(session) {
   $('#portal').hidden = false;
   $('#session-label').textContent = role === 'owner' ? 'Owner session' : 'Staff session';
   document.querySelectorAll('[data-owner]').forEach((node) => { node.hidden = role !== 'owner'; });
+  // Staff only have Quick Billing, so a tab bar would just take up space.
+  $('#portal-tabs').classList.toggle('single', role !== 'owner');
   route();
-  billing.start();
+  billing.start(role);
 }
 
 // ---------- Login ----------
@@ -204,7 +208,7 @@ setInterval(() => {
   showDates();
   if (role === 'staff') endStaffSession('The daily code expired at midnight. Ask the owner for today’s code.');
   else if (role === 'owner') {
-    billing.start();
+    billing.start(role);
     route();
   }
 }, 30_000);
