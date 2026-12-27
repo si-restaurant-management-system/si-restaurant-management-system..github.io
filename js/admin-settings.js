@@ -1,6 +1,7 @@
 // Owner-only Settings (Restaurant details, table count, parcel charges, GST).
 import { backend } from './backend.js';
-import { $, computeBill, money, normaliseMenu, toast } from './common.js';
+import { $, money, normaliseMenu } from './common.js';
+import { computeBill, toast } from './portal-common.js';
 
 const GSTIN_PATTERN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 

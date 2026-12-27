@@ -1,9 +1,12 @@
 import { firebaseConfig } from './firebase-config.js';
 import { $, DEMO, FIREBASE_CDN, dietDot, el, money, normaliseMenu } from './common.js';
 
+// Scoped to the project: GitHub Pages sites under one account share localStorage.
+const CACHE_KEY = `rbs.menu-cache.${firebaseConfig.projectId}`;
 const state = { menu: null, diet: 'all', search: '' };
 const list = $('#dish-list');
 const tabs = $('#tabs');
+let shownJson = null;
 
 async function fetchMenu() {
   if (DEMO) {
@@ -21,14 +24,15 @@ async function fetchMenu() {
 
 function dishRow(item) {
   const soldOut = item.available === false;
+  const heading = el('h3', {}, dietDot(item.vegType), item.name);
+  const price = el('strong', {}, money(item.price, state.menu.currency));
+  // src is set last so the loading and decoding hints apply to the request.
   return el('article', { class: `dish${item.image ? ' has-photo' : ''}${soldOut ? ' sold-out' : ''}` },
-    item.image && el('img', { class: 'dish-photo', src: item.image, alt: item.name, loading: 'lazy', width: 72, height: 72 }),
-    el('div', { class: 'dish-details' },
-      el('h3', {}, dietDot(item.vegType), item.name),
-      item.description && el('p', {}, item.description)),
-    el('div', { class: 'dish-price' },
-      el('strong', {}, money(item.price, state.menu.currency)),
-      soldOut && el('span', { class: 'badge' }, 'Sold Out')));
+    item.image && el('img', {
+      class: 'dish-photo', alt: item.name, width: 72, height: 72, loading: 'lazy', decoding: 'async', src: item.image
+    }),
+    item.description ? el('div', { class: 'dish-details' }, heading, el('p', {}, item.description)) : heading,
+    soldOut ? el('div', { class: 'dish-price' }, price, el('span', { class: 'badge' }, 'Sold Out')) : price);
 }
 
 function visibleSections() {
@@ -48,18 +52,19 @@ function render() {
   tabs.replaceChildren(...sections.map((s) =>
     el('button', { type: 'button', 'data-target': `category-${s.index}`, onclick: () => jumpTo(`category-${s.index}`) }, s.name)));
 
-  list.replaceChildren(...sections.map((s) =>
+  const content = sections.map((s) =>
     el('section', { class: 'menu-section', id: `category-${s.index}` },
       el('div', { class: 'section-heading' },
         el('h2', {}, s.name),
         el('span', { class: 'rule' }),
         el('span', { class: 'section-number' }, String(s.index + 1).padStart(2, '0'))),
-      s.items.map(dishRow))));
+      s.items.map(dishRow)));
 
-  if (!sections.length) {
-    list.replaceChildren(el('p', { class: 'empty' },
+  if (!content.length) {
+    content.push(el('p', { class: 'empty' },
       state.menu.items.length ? 'No dishes match your search.' : 'The menu is being prepared. Please check back soon.'));
   }
+  list.replaceChildren(...content);
   highlightTab();
 }
 
@@ -78,7 +83,7 @@ function highlightTab() {
 
 function showHeader() {
   const { restaurantName, tagline, timings, gst } = state.menu;
-  if (gst.enabled) $('#gst-note').textContent = gst.included ? ' (INCL. GST)' : ` + ${gst.rate}% GST`;
+  $('#gst-note').textContent = !gst.enabled ? '' : gst.included ? ' (INCL. GST)' : ` + ${gst.rate}% GST`;
   document.title = `${restaurantName} — Menu`;
   $('#restaurant-name').textContent = restaurantName;
   for (const [id, text] of [['#tagline', tagline], ['#timings', timings]]) {
@@ -105,17 +110,51 @@ new ResizeObserver(([entry]) => {
   document.documentElement.style.setProperty('--controls-height', `${entry.target.offsetHeight}px`);
 }).observe($('#controls'));
 
+function show(data) {
+  state.menu = normaliseMenu(data);
+  showHeader();
+  render();
+}
+
+// Caching is best effort: storage can be blocked or full.
+function saveCache(json) {
+  try {
+    if (json) localStorage.setItem(CACHE_KEY, json);
+    else localStorage.removeItem(CACHE_KEY);
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
+function showCached() {
+  try {
+    const json = localStorage.getItem(CACHE_KEY);
+    if (!json) return;
+    show(JSON.parse(json));
+    shownJson = json;
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
 async function load() {
   try {
-    state.menu = normaliseMenu(await fetchMenu());
-    showHeader();
-    render();
+    const data = await fetchMenu();
+    const json = JSON.stringify(data);
+    if (json !== shownJson) {
+      show(data);
+      shownJson = json;
+      saveCache(data && json);
+    }
   } catch (error) {
     console.error(error);
+    // A cached menu is more useful than an error message.
+    if (shownJson !== null) return;
     list.replaceChildren(el('p', { class: 'empty' }, 'Could not load the menu. ',
       el('button', { type: 'button', class: 'btn btn-outline', onclick: load }, 'Try again')));
   }
 }
 
 $('#demo-note').hidden = !DEMO;
+showCached();
 load();

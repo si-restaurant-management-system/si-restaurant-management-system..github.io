@@ -1,5 +1,6 @@
 import { firebaseConfig, OWNER_EMAIL } from './firebase-config.js';
-import { FIREBASE_CDN, assertTableUnchanged, dayKey, dayRange, withRound } from './common.js';
+import { FIREBASE_CDN } from './common.js';
+import { assertTableUnchanged, dayKey, dayRange, withRound } from './portal-common.js';
 
 const [
   { initializeApp },

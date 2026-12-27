@@ -1,5 +1,6 @@
 // Printed bill and kitchen ticket (KOT).
-import { $, el, formatDate, formatTime, mergeLines, money } from './common.js';
+import { $, el, money } from './common.js';
+import { formatDate, formatTime, mergeLines } from './portal-common.js';
 
 export const billNo = (number) => `#${String(number).padStart(3, '0')}`;
 export const orderLabel = (bill) => (bill.orderType === 'Parcel' ? 'Parcel' : bill.table || 'Dine-In');

@@ -1,6 +1,7 @@
 // Portal entry point: sign-in, role-based navigation and the daily staff code.
 import { backend } from './backend.js';
-import { $, DEMO, dayKey, el, formatDate, formatTime, normaliseMenu, toast } from './common.js';
+import { $, DEMO, el, normaliseMenu } from './common.js';
+import { dayKey, formatDate, formatTime, toast } from './portal-common.js';
 import { initBilling } from './admin-billing.js';
 import { initMenuManager } from './admin-menu.js';
 import { initSettings } from './admin-settings.js';

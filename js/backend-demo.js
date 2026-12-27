@@ -1,6 +1,6 @@
 // Same interface as backend-firebase.js, stored in localStorage. It is for previewing
 // the site only: there is no real authentication or protection here.
-import { assertTableUnchanged, dayKey, withRound } from './common.js';
+import { assertTableUnchanged, dayKey, withRound } from './portal-common.js';
 import { DEMO_MENU_KEY, readDemoMenu } from './demo-data.js';
 
 const KEYS = { orders: 'rbs.demo.orders', tables: 'rbs.demo.tables', staff: 'rbs.demo.staff', session: 'rbs.demo.session' };

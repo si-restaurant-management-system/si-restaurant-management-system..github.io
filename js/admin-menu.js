@@ -1,6 +1,7 @@
 // Owner-only menu editing: availability, dishes, photos, restaurant details and bulk import.
 import { backend } from './backend.js';
-import { $, DIETS, el, group, money, normaliseMenu, refocusGroup, toast } from './common.js';
+import { $, DIETS, el, money, normaliseMenu } from './common.js';
+import { group, refocusGroup, toast } from './portal-common.js';
 
 const NEW_CATEGORY = '__new__';
 const PHOTO_WIDTH = 500;

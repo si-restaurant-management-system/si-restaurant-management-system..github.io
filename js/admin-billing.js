@@ -1,8 +1,7 @@
 // Quick billing: tables, order taking in rounds and payment.
 import { backend } from './backend.js';
-import {
-  $, computeBill, dietDot, el, group, mergeLines, money, normaliseMenu, orderSignature, refocusGroup, removeOne, toast
-} from './common.js';
+import { $, dietDot, el, money, normaliseMenu } from './common.js';
+import { computeBill, group, mergeLines, orderSignature, refocusGroup, removeOne, toast } from './portal-common.js';
 import { initHistory } from './admin-billing-history.js';
 import { billNo, printReceipt } from './receipt.js';
 

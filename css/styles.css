@@ -6,7 +6,7 @@
   --muted: #6e5d53;
   --green: #2d6a4f;
   --green-tint: #e6f1e9;
-  --terra: #c44d18;
+  --terra: #b54615;
   --terra-tint: #f9e8dd;
   --veg: #1e8e3e;
   --nonveg: #c62828;
@@ -120,7 +120,7 @@ img { display: block; }
 }
 .category-tabs button.active { border-color: var(--terra); color: var(--terra); font-weight: 700; }
 
-.dish-list { flex: 1; padding: 12px 20px 24px; }
+.dish-list { flex: 1; min-height: 70vh; padding: 12px 20px 24px; }
 .menu-section { scroll-margin-top: calc(var(--controls-height, 140px) + 8px); margin-bottom: 14px; }
 .section-heading { display: flex; align-items: center; gap: 10px; padding: 2px 0; }
 .section-heading h2 { font-size: 23px; }
@@ -129,14 +129,15 @@ img { display: block; }
 .dish { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .dish:last-child { border-bottom: 0; }
 .dish.has-photo { padding: 9px 0; }
-.dish-photo { flex: none; width: 72px; height: 72px; object-fit: cover; border-radius: 9px; }
-.dish-details { flex: 1; min-width: 0; }
+.dish-photo { flex: none; width: 72px; height: 72px; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 9px; }
+.dish-details, .dish > h3 { flex: 1; min-width: 0; }
 .dish h3 { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .dish-details p { margin-top: 2px; color: var(--muted); font-size: 11px; }
 .dish-price { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .badge { padding: 3px 6px; background: #eee7dd; border-radius: 100px; color: var(--muted); font-size: 9px; font-weight: 700; white-space: nowrap; }
 .sold-out h3, .sold-out strong { color: var(--muted); }
-.sold-out .dish-details, .sold-out .dish-photo { opacity: .65; }
+/* Only the images fade: fading text would drop it below WCAG AA contrast. */
+.sold-out .dot, .sold-out .dish-photo { opacity: .65; }
 .menu-footer { padding: 16px 20px; border-top: 1px solid var(--line); text-align: center; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 1.05px; }
 
 /* ---------- Login ---------- */

@@ -1,6 +1,7 @@
 // "Bills & sales": the day's totals and the list of paid bills.
 import { backend } from './backend.js';
-import { $, dayKey, el, formatDate, formatTime, money } from './common.js';
+import { $, el, money } from './common.js';
+import { dayKey, formatDate, formatTime } from './portal-common.js';
 import { billNo, orderLabel, printReceipt } from './receipt.js';
 
 export function initHistory({ onError, getMenu, onToday }) {

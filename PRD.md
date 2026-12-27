@@ -54,6 +54,7 @@ Because there is no backend server:
 3. **Performance:**
    - Fetches entire menu in **1 Firestore read** (`config/menu`).
    - Targets `< 1.5s` initial load on 4G mobile networks.
+   - Repeat visits render the menu cached in `localStorage` at once, then refresh it with the same single read. If the refresh fails, the cached menu stays on screen.
 
 ### 3.2 Owner & Staff Portal (`admin.html`)
 
