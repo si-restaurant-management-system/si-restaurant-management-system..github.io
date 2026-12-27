@@ -346,12 +346,6 @@ Rules: every item "category" must appear in "categories". "price" is a plain num
     }
   }
 
-  function fillDetails() {
-    const details = $('#details-form');
-    if (details.contains(document.activeElement)) return;
-    for (const key of ['restaurantName', 'tagline', 'timings']) details.elements[key].value = menu[key];
-  }
-
   // ---------- Events ----------
 
   $('#menu-search').addEventListener('input', (e) => { view.search = e.target.value; renderRows(); });
@@ -361,7 +355,6 @@ Rules: every item "category" must appear in "categories". "price" is a plain num
     view.open = new Set(allOpen ? [] : menu.categories);
     renderRows();
   });
-  // Category headers stick just below the toolbar, whatever its height.
   new ResizeObserver(([entry]) => {
     document.documentElement.style.setProperty('--toolbar-height', `${entry.target.offsetHeight}px`);
   }).observe($('#menu-toolbar'));
@@ -379,7 +372,6 @@ Rules: every item "category" must appear in "categories". "price" is a plain num
     renderPhoto();
   });
   $('#gallery-search').addEventListener('input', renderPhoto);
-  // Enter in the photo search must not submit the dish.
   $('#gallery-search').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
   $('#photo-file').addEventListener('change', async (event) => {
     const file = event.target.files[0];
@@ -398,15 +390,14 @@ Rules: every item "category" must appear in "categories". "price" is a plain num
       $('#save-dish').disabled = false;
     }
   });
-  $('#details-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const values = Object.fromEntries([...new FormData(event.target)].map(([k, v]) => [k, v.trim()]));
-    if (!values.restaurantName) return toast('Enter the restaurant name.');
+  $('#delete-all-dishes').addEventListener('click', async () => {
+    if (!menu.items.length) return toast('Menu is already empty.');
+    if (!confirm('Are you sure you want to delete ALL dishes from the menu? This action cannot be undone.')) return;
     try {
-      await save((m) => ({ ...m, ...values }));
-      toast('Restaurant details saved.');
+      await save((m) => ({ ...m, items: [], categories: [] }));
+      toast('All dishes deleted from the menu.');
     } catch (error) {
-      onError(error, 'Details were not saved.');
+      onError(error, 'The menu was not deleted.');
     }
   });
   $('#import-form').addEventListener('submit', importMenu);
@@ -426,7 +417,6 @@ Rules: every item "category" must appear in "categories". "price" is a plain num
       const wasEmpty = menu.items.length === 0;
       menu = next;
       render();
-      fillDetails();
       // Open the import panel for a blank menu; keep it tucked away once live.
       if (menu.items.length === 0) $('#settings').open = true;
       else if (wasEmpty) $('#settings').open = false;

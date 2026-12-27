@@ -32,7 +32,7 @@ service cloud.firestore {
       allow update, delete: if isOwner();
     }
 
-    // Occupied tables. Staff can add rounds and close a table with a matching bill,
+    // Occupied tables. Staff can add rounds, request bill status, and close a table with a matching bill,
     // but only the Owner can remove items that were already ordered.
     match /tables/{tableId} {
       function keepsOrder() {
@@ -44,18 +44,24 @@ service cloud.firestore {
         return resource.data.status == "free" && request.resource.data.status == "open";
       }
       function addsRound() {
-        return resource.data.status == "open" && request.resource.data.status == "open" && keepsOrder();
+        return (resource.data.status == "open" || resource.data.status == "bill_requested")
+          && request.resource.data.status == "open" && keepsOrder();
+      }
+      function requestsBill() {
+        return (resource.data.status == "open" || resource.data.status == "bill_requested")
+          && request.resource.data.status == "bill_requested" && keepsOrder();
       }
       function settles() {
         let bill = getAfter(/databases/$(database)/documents/orders/$(request.resource.data.billId)).data;
-        return resource.data.status == "open" && request.resource.data.status == "free" && keepsOrder()
+        return (resource.data.status == "open" || resource.data.status == "bill_requested")
+          && request.resource.data.status == "free" && keepsOrder()
           && bill.sessionId == resource.data.sessionId
           && bill.items == request.resource.data.items;
       }
 
       allow read: if isOwner() || isValidStaff();
-      allow create: if isOwner() || (isValidStaff() && request.resource.data.status == "open");
-      allow update: if isOwner() || (isValidStaff() && (seats() || addsRound() || settles()));
+      allow create: if isOwner() || (isValidStaff() && (request.resource.data.status == "open" || request.resource.data.status == "bill_requested"));
+      allow update: if isOwner() || (isValidStaff() && (seats() || addsRound() || requestsBill() || settles()));
       allow delete: if isOwner();
     }
 

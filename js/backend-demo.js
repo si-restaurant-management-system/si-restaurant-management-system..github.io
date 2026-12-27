@@ -84,13 +84,23 @@ const readTables = () => {
 export function watchTables(onTables, onError) {
   return watch(() => {
     if (!allowed()) return onError(denied());
-    onTables(new Map(Object.entries(read(KEYS.tables, {}))));
+    const all = read(KEYS.tables, {});
+    const active = new Map(Object.entries(all).filter(([_, t]) => t.status === 'open' || t.status === 'bill_requested'));
+    onTables(active);
   });
 }
 
 export async function addRound(name, lines) {
   const tables = readTables();
   const next = withRound(tables[name], lines);
+  write(KEYS.tables, { ...tables, [name]: next });
+  return next;
+}
+
+export async function requestTableBill(name) {
+  const tables = readTables();
+  assertTableUnchanged(tables[name]);
+  const next = { ...tables[name], status: 'bill_requested' };
   write(KEYS.tables, { ...tables, [name]: next });
   return next;
 }

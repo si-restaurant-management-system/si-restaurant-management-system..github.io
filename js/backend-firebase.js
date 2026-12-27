@@ -122,7 +122,7 @@ export function createBill(bill, firstNumber) {
 const tableRef = (name) => doc(db, 'tables', name);
 
 export function watchTables(onTables, onError) {
-  return onSnapshot(query(collection(db, 'tables'), where('status', '==', 'open')),
+  return onSnapshot(query(collection(db, 'tables'), where('status', 'in', ['open', 'bill_requested'])),
     (snapshot) => onTables(new Map(snapshot.docs.map((d) => [d.id, d.data()]))), onError);
 }
 
@@ -130,6 +130,16 @@ export function addRound(name, lines) {
   return transact(async (transaction) => {
     const next = withRound((await transaction.get(tableRef(name))).data(), lines);
     transaction.set(tableRef(name), { ...next, updatedAt: serverTimestamp() });
+    return next;
+  });
+}
+
+export function requestTableBill(name) {
+  return transact(async (transaction) => {
+    const table = (await transaction.get(tableRef(name))).data();
+    assertTableUnchanged(table);
+    const next = { ...table, status: 'bill_requested', updatedAt: serverTimestamp() };
+    transaction.set(tableRef(name), next);
     return next;
   });
 }

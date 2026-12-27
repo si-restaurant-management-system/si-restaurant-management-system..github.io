@@ -14,6 +14,8 @@ export function printReceipt(bill, { kind = 'bill', menu }) {
   const sum = (label, amount, className = 'receipt-sum') => el('p', { class: className }, el('span', {}, label), el('span', {}, price(amount)));
   const taxes = () => [sum(`CGST ${gst.rate / 2}%`, gst.cgst), sum(`SGST ${gst.rate / 2}%`, gst.sgst)];
 
+  const parcelLine = !kot && bill.parcelFee > 0 && sum('Parcel charge', bill.parcelFee);
+
   $('#receipt').replaceChildren(...[
     el('h1', {}, kot ? 'KITCHEN ORDER' : menu.restaurantName),
     gst && el('p', { class: 'receipt-meta' }, `${kind === 'bill' ? 'TAX INVOICE · ' : ''}GSTIN ${gst.gstin}`),
@@ -26,6 +28,7 @@ export function printReceipt(bill, { kind = 'bill', menu }) {
         el('td', {}, l.name, !kot && el('small', {}, `${price(l.price)} each`)),
         el('td', {}, String(l.qty)),
         !kot && el('td', {}, price(l.price * l.qty)))))),
+    parcelLine,
     gst && !gst.included && [sum('Subtotal', bill.subtotal), ...taxes()],
     !kot && sum('TOTAL', bill.total, 'receipt-total'),
     gst?.included && [el('p', { class: 'receipt-meta' }, 'Total includes GST'), ...taxes()],

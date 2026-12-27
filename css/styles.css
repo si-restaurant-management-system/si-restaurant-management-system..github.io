@@ -205,9 +205,15 @@ img { display: block; }
 .table-tile:hover { border-color: var(--terra); }
 .table-tile strong { font-size: 18px; }
 .table-tile span { color: var(--muted); font-size: 11px; }
-.table-tile.occupied { background: var(--terra-tint); border-color: var(--terra); }
-.table-tile.occupied span { color: var(--terra); font-weight: 700; }
+.table-tile.occupied { background: var(--sand); border-color: var(--green); }
+.table-tile.occupied span { color: var(--green); font-weight: 700; }
 .table-tile.occupied .table-amount { color: var(--ink); font-size: 13px; }
+.table-tile.bill-requested { background: var(--terra-tint); border-color: var(--terra); animation: pulse-border 2s infinite; }
+.table-tile.bill-requested span { color: var(--terra); font-weight: 700; }
+@keyframes pulse-border {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(196, 77, 24, 0.4); }
+  50% { box-shadow: 0 0 0 4px rgba(196, 77, 24, 0.2); }
+}
 .table-tile em { color: var(--green); font-size: 10px; font-style: normal; font-weight: 700; }
 .floor-other { display: flex; flex-wrap: wrap; gap: 9px; }
 .floor-other .btn { flex: 1; }
@@ -336,14 +342,18 @@ td.empty { text-align: center; }
 .settings .field-row, .settings textarea { width: 100%; }
 .settings textarea { padding: 10px; background: var(--cream); border: 1px solid var(--line); border-radius: 7px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; resize: vertical; }
 ul.form-error { margin: 0; padding-left: 18px; }
+#delete-menu-section { align-items: flex-start; }
 
-/* ---------- GST ---------- */
+/* ---------- Settings ---------- */
 
-.gst-card { max-width: 520px; gap: 14px; padding: 22px 24px; }
-.gst-card .field { width: 100%; }
-.gst-card fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
-.gst-card legend { margin-bottom: 8px; padding: 0; font-weight: 700; font-size: 12px; }
+.settings-card { max-width: 620px; gap: 14px; padding: 22px 24px; }
+.settings-card .field { width: 100%; }
+.settings-card fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.settings-card legend { margin-bottom: 8px; padding: 0; font-weight: 700; font-size: 12px; }
 .gst-preview { padding: 10px 12px; background: var(--sand); border-radius: 7px; font-size: 13px; }
+.parcel-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; background: var(--sand); border-radius: 7px; font-size: 12px; font-weight: 700; }
+.parcel-box input { width: 90px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; text-align: right; }
+.tag-warning { color: var(--terra); background: var(--terra-tint); padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
 
 /* ---------- Dish dialog ---------- */
 

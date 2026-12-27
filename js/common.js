@@ -29,13 +29,17 @@ export const money = (amount, currency = '₹') => currency + Number(amount).toL
 const round2 = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 // CGST and SGST are each half the rate. "included" means menu prices already contain GST.
-export function computeBill(lines, gst) {
-  const subtotal = round2(lines.reduce((sum, l) => sum + l.price * l.qty, 0));
-  if (!gst?.enabled) return { subtotal, gst: null, total: subtotal };
+export function computeBill(lines, gst, parcelFee = 0) {
+  const itemsSubtotal = round2(lines.reduce((sum, l) => sum + l.price * l.qty, 0));
+  const pFee = round2(Math.max(0, parcelFee));
+  const subtotal = round2(itemsSubtotal + pFee);
+  if (!gst?.enabled) return { itemsSubtotal, parcelFee: pFee, subtotal, gst: null, total: subtotal };
   const { rate, included, gstin } = gst;
   const taxable = included ? (subtotal * 100) / (100 + rate) : subtotal;
   const half = round2((taxable * rate) / 200);
   return {
+    itemsSubtotal,
+    parcelFee: pFee,
     subtotal,
     gst: { rate, included, gstin, cgst: half, sgst: half },
     total: included ? subtotal : round2(subtotal + 2 * half)
@@ -63,20 +67,20 @@ export function removeOne(items, line) {
 // ---------- Table sessions (shared by both backends) ----------
 
 export function withRound(current, lines) {
-  const open = current?.status === 'open';
-  const round = open ? current.rounds + 1 : 1;
+  const active = current?.status === 'open' || current?.status === 'bill_requested';
+  const round = active ? current.rounds + 1 : 1;
   return {
     status: 'open',
-    sessionId: open ? current.sessionId : String(crypto.getRandomValues(new Uint32Array(2)).join('-')),
+    sessionId: active ? current.sessionId : String(crypto.getRandomValues(new Uint32Array(2)).join('-')),
     rounds: round,
-    items: [...(open ? current.items : []), ...lines.map((l) => ({ ...l, round }))]
+    items: [...(active ? current.items : []), ...lines.map((l) => ({ ...l, round }))]
   };
 }
 
 export const orderSignature = (items) => items.map((i) => `${i.id}:${i.price}:${i.qty}`).join(',');
 
 export function assertTableUnchanged(table, expected) {
-  if (table?.status === 'open' && (expected === undefined || orderSignature(table.items) === expected)) return;
+  if ((table?.status === 'open' || table?.status === 'bill_requested') && (expected === undefined || orderSignature(table.items) === expected)) return;
   throw Object.assign(new Error('This table changed on another device. Check the bill and try again.'), { code: 'table-changed' });
 }
 
@@ -129,6 +133,11 @@ export function normaliseMenu(data) {
     tagline: data?.tagline || '',
     timings: data?.timings || '',
     currency: data?.currency || '₹',
+    tableCount: Math.min(100, Math.max(1, Number(data?.tableCount) || 20)),
+    parcel: {
+      mode: ['none', 'fixed', 'custom'].includes(data?.parcel?.mode) ? data.parcel.mode : 'none',
+      fee: Math.max(0, Number(data?.parcel?.fee) || 0)
+    },
     updatedAt: data?.updatedAt ?? null,
     categories: [...new Set([...(data?.categories ?? []), ...items.map((i) => i.category)])],
     items,

@@ -54,7 +54,7 @@
         <a href="#billing" data-view="billing">Quick Billing</a>
         <a href="#menu" data-view="menu" data-owner>Menu Manager</a>
         <a href="#code" data-view="code" data-owner>Staff Code</a>
-        <a href="#gst" data-view="gst" data-owner>GST</a>
+        <a href="#settings-tab" data-view="settings-tab" data-owner>Settings</a>
       </nav>
       <div class="session">
         <span class="status-dot"></span><span id="session-label"></span>
@@ -73,7 +73,7 @@
         <div class="segmented" id="billing-tabs" role="group" aria-label="Billing view">
           <button type="button" data-pane="tables">Tables</button>
           <button type="button" data-pane="order">Order</button>
-          <button type="button" data-pane="bills">Bills &amp; sales</button>
+          <button type="button" data-pane="bills" data-owner>Bills &amp; sales</button>
         </div>
       </div>
 
@@ -117,6 +117,10 @@
             <ul class="bill-lines" id="bill-lines"></ul>
           </div>
           <div class="bill-foot">
+            <div class="field parcel-box" id="parcel-charge-box" hidden>
+              <label for="custom-parcel-input">Parcel charge (₹)</label>
+              <input type="number" id="custom-parcel-input" min="0" step="1" inputmode="decimal">
+            </div>
             <dl class="bill-sums" id="bill-sums"></dl>
             <button type="button" class="btn btn-green btn-block btn-large" id="send-order"></button>
             <button type="button" class="btn btn-primary btn-block btn-large" id="save-bill">
@@ -132,7 +136,7 @@
         <button type="button" class="view-bill" id="view-bill"></button>
       </div>
 
-      <div class="bills-pane" data-pane-view="bills">
+      <div class="bills-pane" data-pane-view="bills" data-owner>
         <section class="card sales" aria-labelledby="sales-title">
           <p class="kicker green">AT THE COUNTER</p>
           <h2 id="sales-title">Today’s sales</h2>
@@ -188,16 +192,6 @@
 
       <details class="card settings" id="settings">
         <summary id="settings-summary">Advanced settings</summary>
-        <form class="stack" id="details-form">
-          <h3>Restaurant details</h3>
-          <div class="field-row">
-            <label class="field">Restaurant name<input name="restaurantName" required maxlength="80"></label>
-            <label class="field">Tagline (optional)<input name="tagline" maxlength="120"></label>
-            <label class="field">Timings (optional)<input name="timings" maxlength="80" placeholder="7 am – 10 pm"></label>
-          </div>
-          <button type="submit" class="btn btn-outline">Save details</button>
-        </form>
-        <hr>
         <form class="stack" id="import-form">
           <h3>Bulk JSON import</h3>
           <p class="muted">Photograph your printed menu, give the photo and the AI prompt to ChatGPT, Gemini or Claude, then paste the JSON it returns. Importing replaces all dishes.</p>
@@ -206,6 +200,12 @@
           <ul class="form-error" id="import-errors" role="alert" hidden></ul>
           <button type="submit" class="btn btn-primary">Validate &amp; Publish Menu</button>
         </form>
+        <hr>
+        <div class="stack" id="delete-menu-section">
+          <h3>Delete all dishes</h3>
+          <p class="muted">Permanently delete all dishes from the menu. This action cannot be undone.</p>
+          <button type="button" class="btn btn-danger" id="delete-all-dishes">Delete all dishes</button>
+        </div>
       </details>
     </main>
 
@@ -253,29 +253,48 @@
       </div>
     </main>
 
-    <!-- GST -->
-    <main class="workspace" id="view-gst" hidden>
+    <!-- Settings -->
+    <main class="workspace" id="view-settings-tab" hidden>
       <div class="page-heading">
         <div>
           <p class="kicker">OWNER TOOLS&nbsp; /&nbsp; RESTAURANT PORTAL</p>
-          <h1>GST</h1>
-          <p class="muted">When GST is on, every new bill shows CGST and SGST.</p>
+          <h1>Settings</h1>
+          <p class="muted">Manage restaurant details, table count, parcel charges, and GST settings.</p>
         </div>
         <span class="tag">Owner only</span>
       </div>
-      <form class="card gst-card stack" id="gst-form" novalidate>
-        <label class="check"><input type="checkbox" name="enabled"> Charge GST on bills</label>
+      <form class="card settings-card stack" id="settings-tab-form" novalidate>
+        <h3>Restaurant details</h3>
+        <label class="field">Restaurant name<input name="restaurantName" required maxlength="80"></label>
+        <div class="field-row">
+          <label class="field">Tagline (optional)<input name="tagline" maxlength="120"></label>
+          <label class="field">Timings (optional)<input name="timings" maxlength="80" placeholder="7 am – 10 pm"></label>
+        </div>
+        <hr>
+        <h3>Table configuration</h3>
+        <label class="field">Number of tables in restaurant<input name="tableCount" type="number" min="1" max="100" required></label>
+        <hr>
+        <h3>Parcel charges</h3>
+        <fieldset>
+          <legend>Parcel charge mode</legend>
+          <label class="check"><input type="radio" name="parcelMode" value="none"> No parcel charges</label>
+          <label class="check"><input type="radio" name="parcelMode" value="fixed"> Fixed parcel charge per order</label>
+          <label class="check"><input type="radio" name="parcelMode" value="custom"> Custom (allow setting custom parcel charge per order)</label>
+        </fieldset>
+        <label class="field" id="parcel-fee-field">Default parcel fee (₹)<input name="parcelFee" type="number" min="0" step="1" inputmode="decimal"></label>
+        <hr>
+        <h3>GST configuration</h3>
+        <label class="check"><input type="checkbox" name="gstEnabled"> Charge GST on bills</label>
         <label class="field">GSTIN<input name="gstin" maxlength="15" autocomplete="off" placeholder="29ABCDE1234F1Z5"></label>
-        <label class="field">GST rate (%)<input name="rate" type="number" min="0" max="28" step="0.01" inputmode="decimal"></label>
+        <label class="field">GST rate (%)<input name="gstRate" type="number" min="0" max="28" step="0.01" inputmode="decimal"></label>
         <fieldset>
           <legend>Menu prices</legend>
-          <label class="check"><input type="radio" name="pricing" value="extra"> Add GST on top of menu prices</label>
-          <label class="check"><input type="radio" name="pricing" value="included"> Menu prices already include GST</label>
+          <label class="check"><input type="radio" name="gstPricing" value="extra"> Add GST on top of menu prices</label>
+          <label class="check"><input type="radio" name="gstPricing" value="included"> Menu prices already include GST</label>
         </fieldset>
         <p class="gst-preview" id="gst-preview" role="status"></p>
-        <p class="form-error" id="gst-error" role="alert" hidden></p>
-        <button type="submit" class="btn btn-primary">Save GST settings</button>
-        <p class="hint">Confirm your rate with your accountant. Restaurants under the composition scheme can’t charge GST to customers.</p>
+        <p class="form-error" id="settings-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Save settings</button>
       </form>
     </main>
 

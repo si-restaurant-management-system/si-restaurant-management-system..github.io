@@ -2,8 +2,8 @@
 import { backend } from './backend.js';
 import { $, DEMO, dayKey, el, formatDate, formatTime, normaliseMenu, toast } from './common.js';
 import { initBilling } from './admin-billing.js';
-import { initGst } from './admin-gst.js';
 import { initMenuManager } from './admin-menu.js';
+import { initSettings } from './admin-settings.js';
 
 const NOTICE_KEY = 'rbs.notice';
 let role = null;
@@ -27,7 +27,7 @@ function onError(error, message) {
 
 const billing = initBilling({ onError });
 const menuManager = initMenuManager({ onError });
-const gstSettings = initGst({ onError });
+const appSettings = initSettings({ onError });
 
 function showDates() {
   const long = `${formatDate(new Date(), { weekday: 'short' })}, ${formatDate(new Date())}`.toUpperCase();
@@ -41,7 +41,7 @@ function applyMenu(data) {
   document.querySelectorAll('[data-restaurant-name]').forEach((node) => { node.textContent = menu.restaurantName; });
   billing.setMenu(menu);
   menuManager.setMenu(menu);
-  gstSettings.setMenu(menu);
+  appSettings.setMenu(menu);
 }
 
 // ---------- Staff code ----------
@@ -96,8 +96,11 @@ $('#new-code').addEventListener('click', async (event) => {
 function route() {
   if (!role) return;
   const requested = location.hash.slice(1);
-  const view = role === 'owner' && ['menu', 'code', 'gst'].includes(requested) ? requested : 'billing';
-  for (const name of ['billing', 'menu', 'code', 'gst']) $(`#view-${name}`).hidden = name !== view;
+  const view = role === 'owner' && ['menu', 'code', 'settings-tab'].includes(requested) ? requested : 'billing';
+  for (const name of ['billing', 'menu', 'code', 'settings-tab']) {
+    const el = $(`#view-${name}`);
+    if (el) el.hidden = name !== view;
+  }
   for (const tab of $('#portal-tabs').children) {
     tab.toggleAttribute('aria-current', tab.dataset.view === view);
   }

@@ -6,7 +6,6 @@ import {
 import { initHistory } from './admin-billing-history.js';
 import { billNo, printReceipt } from './receipt.js';
 
-const TABLES = Array.from({ length: 20 }, (_, i) => `Table ${String(i + 1).padStart(2, '0')}`);
 const POPULAR = '★popular';
 const POPULAR_SIZE = 8;
 
@@ -21,6 +20,7 @@ export function initBilling({ onError }) {
     carts: new Map(),
     tables: new Map(),
     search: '',
+    customParcelFee: null,
     // null until the user opens or closes a category.
     openGroup: null,
     saving: false
@@ -28,13 +28,22 @@ export function initBilling({ onError }) {
   let stopTables = null;
 
   const price = (amount) => money(amount, state.menu.currency);
-  const isTable = (target = state.target) => TABLES.includes(target);
+  const tablesList = () => Array.from({ length: state.menu.tableCount || 20 }, (_, i) => `Table ${String(i + 1).padStart(2, '0')}`);
+  const isTable = (target = state.target) => tablesList().includes(target);
   const cartOf = (target = state.target) => state.carts.get(target) ?? new Map();
   const pending = () => [...cartOf().values()];
   const session = () => (isTable() ? state.tables.get(state.target) : undefined);
   const countOf = (lines) => lines.reduce((sum, l) => sum + l.qty, 0);
   const items = (n) => `${n} ${n === 1 ? 'item' : 'items'}`;
   const targetName = () => state.target === 'Parcel' ? 'Parcel order' : state.target || 'Counter order';
+
+  function getParcelFee(target = state.target) {
+    if (target !== 'Parcel') return 0;
+    const { mode, fee } = state.menu.parcel || {};
+    if (mode === 'none') return 0;
+    if (mode === 'custom' && state.customParcelFee !== null) return state.customParcelFee;
+    return fee || 0;
+  }
 
   const history = initHistory({
     onError,
@@ -46,6 +55,7 @@ export function initBilling({ onError }) {
   // ---------- Navigation ----------
 
   function showPane(pane) {
+    if (state.role === 'staff' && pane === 'bills') pane = 'tables';
     state.pane = pane;
     closeSheet();
     for (const button of $('#billing-tabs').children) button.setAttribute('aria-pressed', String(button.dataset.pane === pane));
@@ -57,6 +67,7 @@ export function initBilling({ onError }) {
     if (state.saving) return;
     state.target = target;
     state.search = '';
+    state.customParcelFee = null;
     $('#catalog-search').value = '';
     renderCatalog();
     renderBill();
@@ -71,18 +82,28 @@ export function initBilling({ onError }) {
   function tableTile(name) {
     const open = state.tables.get(name);
     const unsent = countOf([...cartOf(name).values()]);
-    const amount = open ? price(computeBill(open.items, state.menu.gst).total) : '';
-    return el('button', { type: 'button', class: `table-tile${open ? ' occupied' : ''}`, onclick: () => choose(name) },
+    const amount = open ? price(computeBill(open.items, state.menu.gst, getParcelFee(name)).total) : '';
+    const isRequested = open?.status === 'bill_requested';
+    const statusText = isRequested ? 'Bill Requested' : open ? 'Occupied' : 'Empty';
+
+    return el('button', {
+      type: 'button',
+      class: `table-tile${open ? ' occupied' : ''}${isRequested ? ' bill-requested' : ''}`,
+      onclick: () => choose(name)
+    },
       el('strong', {}, name.replace('Table ', 'T')),
-      el('span', {}, open ? 'Occupied' : 'Empty'),
+      el('span', {}, statusText),
       open && el('span', { class: 'table-amount' }, amount),
       unsent > 0 && el('em', {}, `${unsent} not sent`));
   }
 
   function renderFloor() {
-    $('#floor-grid').replaceChildren(...TABLES.map(tableTile));
-    const occupied = TABLES.filter((t) => state.tables.has(t)).length;
-    $('#floor-summary').textContent = `${occupied} occupied · ${TABLES.length - occupied} empty`;
+    const list = tablesList();
+    $('#floor-grid').replaceChildren(...list.map(tableTile));
+    const occupied = list.filter((t) => state.tables.has(t)).length;
+    const requested = list.filter((t) => state.tables.get(t)?.status === 'bill_requested').length;
+    const summaryText = `${occupied} occupied${requested ? ` (${requested} bill requested)` : ''} · ${list.length - occupied} empty`;
+    $('#floor-summary').textContent = summaryText;
   }
 
   // ---------- Catalog ----------
@@ -183,9 +204,11 @@ export function initBilling({ onError }) {
 
   function sums(totals) {
     const row = (label, amount, className) => el('div', { class: className }, el('dt', {}, label), el('dd', {}, price(amount)));
-    const { gst } = totals;
+    const { gst, itemsSubtotal, parcelFee } = totals;
     const taxes = gst ? [row(`CGST ${gst.rate / 2}%`, gst.cgst), row(`SGST ${gst.rate / 2}%`, gst.sgst)] : [];
     return [
+      parcelFee > 0 && row('Items subtotal', itemsSubtotal),
+      parcelFee > 0 && row('Parcel charge', parcelFee),
       gst && !gst.included && row('Subtotal', totals.subtotal),
       ...(gst && !gst.included ? taxes : []),
       row('Total', totals.total, 'grand'),
@@ -199,11 +222,26 @@ export function initBilling({ onError }) {
     const table = isTable();
     const sent = mergeLines(open?.items ?? []);
     const all = [...(open?.items ?? []), ...fresh];
-    const totals = computeBill(all, state.menu.gst);
+    const parcelFee = getParcelFee();
+    const totals = computeBill(all, state.menu.gst, parcelFee);
     const rounds = open ? `${open.rounds} ${open.rounds === 1 ? 'round' : 'rounds'}` : '';
 
+    const isRequested = open?.status === 'bill_requested';
+    let numberText = table
+      ? (open ? (isRequested ? 'BILL REQUESTED' : `OCCUPIED · ${rounds.toUpperCase()}`) : 'EMPTY')
+      : `BILL ${billNo(nextNumber())}`;
+
     $('#bill-title').textContent = targetName();
-    $('#bill-number').textContent = table ? (open ? `OCCUPIED · ${rounds.toUpperCase()}` : 'EMPTY') : `BILL ${billNo(nextNumber())}`;
+    $('#bill-number').textContent = numberText;
+    $('#bill-number').classList.toggle('tag-warning', isRequested);
+
+    const parcelBox = $('#parcel-charge-box');
+    const showParcelInput = state.target === 'Parcel' && state.menu.parcel.mode === 'custom';
+    parcelBox.hidden = !showParcelInput;
+    if (showParcelInput && document.activeElement !== $('#custom-parcel-input')) {
+      $('#custom-parcel-input').value = parcelFee;
+    }
+
     $('#sent-section').hidden = !open;
     $('#sent-lines').replaceChildren(...sent.map(sentLine));
     $('#new-label').textContent = open ? 'NEW ROUND' : 'ITEMS';
@@ -215,8 +253,21 @@ export function initBilling({ onError }) {
     $('#send-order').hidden = !table;
     $('#send-order').disabled = !fresh.length || state.saving;
     $('#send-order').textContent = open ? 'Add round & print KOT' : 'Send order & print KOT';
-    $('#save-bill').disabled = !all.length || state.saving;
-    $('#save-bill span').textContent = state.saving ? 'Saving…' : table ? 'Bill paid · Print' : 'Save & Print Bill';
+
+    // Primary action button: Staff vs Owner for occupied table
+    const isStaffTable = state.role === 'staff' && table && open && !fresh.length;
+    if (isStaffTable) {
+      $('#save-bill').hidden = false;
+      $('#save-bill').disabled = isRequested || state.saving;
+      $('#save-bill').className = isRequested ? 'btn btn-outline btn-block btn-large' : 'btn btn-primary btn-block btn-large';
+      $('#save-bill span').textContent = isRequested ? 'Bill Requested 🔔' : 'Request Bill →';
+    } else {
+      $('#save-bill').hidden = false;
+      $('#save-bill').disabled = !all.length || state.saving;
+      $('#save-bill').className = 'btn btn-primary btn-block btn-large';
+      $('#save-bill span').textContent = state.saving ? 'Saving…' : table ? 'Bill paid · Print' : 'Save & Print Bill';
+    }
+
     $('#print-unpaid').hidden = !table;
     $('#print-unpaid').disabled = !all.length;
     $('#print-kot').hidden = table;
@@ -230,13 +281,14 @@ export function initBilling({ onError }) {
 
   // ---------- Actions ----------
 
-  // The current order as a bill, with GST as configured right now.
+  // The current order as a bill, with GST & parcel charge as configured right now.
   function draft(lines, target = state.target) {
+    const parcelFee = getParcelFee(target);
     return {
       orderType: target === 'Parcel' ? 'Parcel' : 'Dine-In',
       table: isTable(target) ? target : '',
       items: lines.map((l) => ({ ...l })),
-      ...computeBill(lines, state.menu.gst)
+      ...computeBill(lines, state.menu.gst, parcelFee)
     };
   }
 
@@ -266,6 +318,18 @@ export function initBilling({ onError }) {
       state.carts.delete(target);
       toast(`${target}: order sent.`);
       print({ orderType: 'Dine-In', table: target, items: lines, round: table.rounds }, 'kot');
+      showPane('tables');
+    });
+  }
+
+  function requestBill() {
+    const { target } = state;
+    const open = session();
+    if (state.saving || !open || open.status === 'bill_requested') return;
+    whileSaving('Could not request bill.', async () => {
+      const updated = await backend.requestTableBill(target);
+      state.tables.set(target, updated);
+      toast(`Bill requested for ${target}.`);
       showPane('tables');
     });
   }
@@ -313,7 +377,19 @@ export function initBilling({ onError }) {
   $('#sheet-backdrop').addEventListener('click', closeSheet);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
   $('#send-order').addEventListener('click', sendOrder);
-  $('#save-bill').addEventListener('click', payBill);
+  $('#save-bill').addEventListener('click', () => {
+    const open = session();
+    const fresh = pending();
+    if (state.role === 'staff' && isTable() && open && !fresh.length) {
+      requestBill();
+    } else {
+      payBill();
+    }
+  });
+  $('#custom-parcel-input')?.addEventListener('input', (e) => {
+    state.customParcelFee = e.target.valueAsNumber || 0;
+    renderBill();
+  });
   $('#print-unpaid').addEventListener('click', () => print(draft([...(session()?.items ?? []), ...pending()]), 'unpaid'));
   $('#print-kot').addEventListener('click', () => print(draft(pending()), 'kot'));
   $('#clear-bill').addEventListener('click', () => { state.carts.delete(state.target); renderBill(); });
