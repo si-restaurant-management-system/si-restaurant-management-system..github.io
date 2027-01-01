@@ -59,7 +59,7 @@ service cloud.firestore {
           && bill.items == request.resource.data.items;
       }
 
-      allow read: if isOwner() || isValidStaff();
+      allow read: if true;
       allow create: if isOwner() || (isValidStaff() && (request.resource.data.status == "open" || request.resource.data.status == "bill_requested"));
       allow update: if isOwner() || (isValidStaff() && (seats() || addsRound() || requestsBill() || settles()));
       allow delete: if isOwner();

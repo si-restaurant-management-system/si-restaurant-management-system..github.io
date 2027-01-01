@@ -371,7 +371,14 @@ export function initBilling({ onError }) {
   function parseOrderPayload(raw) {
     if (!raw || typeof raw !== 'string') return null;
     let str = raw.trim();
-    // Check if it's a URL
+
+    // Check for compact URL parameter e.g. #o=... or ?o=...
+    const compactMatch = str.match(/[#?]o=([^&#]+)/);
+    if (compactMatch) {
+      str = decodeURIComponent(compactMatch[1]);
+    }
+
+    // Check for legacy import_order=...
     if (str.includes('import_order=')) {
       const match = str.match(/import_order=([^&#]+)/);
       if (match) {
@@ -382,10 +389,44 @@ export function initBilling({ onError }) {
         }
       }
     }
+
+    // Format A: Compact format: "RBS:<tableNum>:<id1>*<qty1>,..." or "<tableNum>:<id1>*<qty1>,..."
+    // e.g. "RBS:3:item_002*1,item_004*2" or "3:item_002*1,item_004*2" or "Table 03:item_002*1,item_004*2"
+    if (str.startsWith('RBS:')) {
+      str = str.slice(4);
+    }
+    if (str.includes(':') && !str.startsWith('{')) {
+      const parts = str.split(':');
+      if (parts.length >= 2) {
+        let tablePart = parts[0].trim();
+        // If table is just a number like "3", normalize to "Table 03"
+        if (/^\d+$/.test(tablePart)) {
+          tablePart = `Table ${tablePart.padStart(2, '0')}`;
+        }
+        const itemSpecs = parts.slice(1).join(':').split(',');
+        const items = [];
+        for (const spec of itemSpecs) {
+          const [id, qtyStr] = spec.trim().split('*');
+          if (id) {
+            const qty = parseInt(qtyStr, 10) || 1;
+            items.push({ id, qty });
+          }
+        }
+        if (items.length) {
+          return { table: tablePart, items };
+        }
+      }
+    }
+
+    // Format B: JSON format
     try {
       const parsed = JSON.parse(str);
       if (parsed && Array.isArray(parsed.items) && parsed.items.length) {
-        return parsed;
+        let table = parsed.table || 'Table 01';
+        if (/^\d+$/.test(String(table))) {
+          table = `Table ${String(table).padStart(2, '0')}`;
+        }
+        return { table, items: parsed.items };
       }
     } catch (e) {
       console.warn('Could not parse order payload:', e);
@@ -565,16 +606,15 @@ export function initBilling({ onError }) {
     }
   });
 
-  // Check URL on startup for direct camera scan (e.g. ?import_order=...)
+  // Check URL on startup for direct camera scan (e.g. #o=... or ?import_order=...)
   function checkUrlOrderImport() {
     try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const rawOrder = urlParams.get('import_order');
-      if (rawOrder) {
-        // Clear param from URL without reload
-        const newUrl = window.location.pathname + window.location.hash;
-        window.history.replaceState({}, '', newUrl);
-        importCustomerOrder(rawOrder);
+      const fullUrl = window.location.href;
+      if (fullUrl.includes('#o=') || fullUrl.includes('?o=') || fullUrl.includes('import_order=')) {
+        // Clear param/hash from URL without reload
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, '', cleanUrl);
+        importCustomerOrder(fullUrl);
       }
     } catch (e) {
       console.warn('URL order import error:', e);

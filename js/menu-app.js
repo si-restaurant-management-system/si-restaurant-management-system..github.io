@@ -5,7 +5,16 @@ import qrcode from './qrcode.js';
 // Scoped to the project: GitHub Pages sites under one account share localStorage.
 const CACHE_KEY = `rbs.menu-cache.${firebaseConfig.projectId}`;
 const CART_STORAGE_KEY = `rbs.customer-cart.${firebaseConfig.projectId}`;
-const state = { menu: null, diet: 'all', search: '', table: '', cart: new Map(), ready: false };
+const state = {
+  menu: null,
+  diet: 'all',
+  search: '',
+  table: '',
+  cart: new Map(),
+  orderedRounds: [],
+  ready: false,
+  lastKnownItemCount: 0
+};
 const list = $('#dish-list');
 const tabs = $('#tabs');
 let shownJson = null;
@@ -47,7 +56,9 @@ function persistCart() {
     const data = {
       table: state.table,
       ready: state.ready,
-      items: Array.from(state.cart.values())
+      items: Array.from(state.cart.values()),
+      orderedRounds: state.orderedRounds,
+      lastKnownItemCount: state.lastKnownItemCount
     };
     sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(data));
   } catch (e) {
@@ -64,10 +75,62 @@ function restorePersistedCart() {
     if (Array.isArray(data.items)) {
       state.cart = new Map(data.items.map((i) => [i.id, i]));
     }
+    if (Array.isArray(data.orderedRounds)) {
+      state.orderedRounds = data.orderedRounds;
+    }
     state.ready = Boolean(data.ready);
+    state.lastKnownItemCount = Number(data.lastKnownItemCount) || 0;
   } catch (e) {
     console.warn(e);
   }
+}
+
+function confirmCurrentRound(roundNum) {
+  const currentItems = Array.from(state.cart.values());
+  if (!currentItems.length && !state.ready) return;
+
+  const roundIndex = roundNum || (state.orderedRounds.length + 1);
+  if (currentItems.length) {
+    state.orderedRounds.push({
+      round: roundIndex,
+      items: currentItems,
+      time: new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+    });
+  }
+
+  // Clear live active cart so user can immediately order the next round
+  state.cart.clear();
+  state.ready = false;
+  persistCart();
+  updateDishControls();
+  updateCartUI();
+
+  // Reset QR dialog view
+  $('#qr-display-view').hidden = true;
+  $('#cart-review-view').hidden = false;
+  closeCartDialog();
+
+  // Show friendly notification banner
+  showOrderAcceptedBanner(roundIndex);
+}
+
+function showOrderAcceptedBanner(roundNum) {
+  const msg = `🎉 Round ${roundNum} accepted by server! Your food is being prepared in the kitchen. Add dishes below for your next round.`;
+  alertNotification(msg);
+}
+
+function alertNotification(msg) {
+  let note = $('#order-accepted-notification');
+  if (!note) {
+    note = el('div', { id: 'order-accepted-notification', class: 'order-accepted-toast' });
+    document.body.appendChild(note);
+  }
+  note.textContent = msg;
+  note.classList.add('visible');
+  clearTimeout(note._timer);
+  note._timer = setTimeout(() => {
+    note.classList.remove('visible');
+  }, 6000);
 }
 
 function dishRow(item) {
@@ -255,6 +318,7 @@ function initTablePicker() {
   select.replaceChildren(...tables.map((t) => el('option', { value: t, selected: t === state.table }, t)));
   select.onchange = (e) => {
     state.table = e.target.value;
+    syncCustomerTable(state.table);
     persistCart();
     if (state.ready) generateOrderQR();
   };
@@ -265,16 +329,56 @@ function renderCartDrawer() {
   const listEl = $('#customer-cart-list');
   const subtotalEl = $('#customer-cart-subtotal');
   const gstHintEl = $('#customer-gst-hint');
+  const alreadyOrderedSection = $('#already-ordered-section');
+  const orderedListEl = $('#ordered-rounds-list');
+  const grandTotalBox = $('#cart-grand-total-box');
+  const grandTotalEl = $('#customer-cart-grand-total');
+  const readyBtn = $('#ready-to-order-btn');
+
+  // Render Already Ordered rounds if any
+  if (state.orderedRounds.length > 0) {
+    alreadyOrderedSection.hidden = false;
+    orderedListEl.replaceChildren(...state.orderedRounds.map((rd) => {
+      return el('li', { class: 'ordered-round-item' },
+        el('div', { class: 'ordered-round-head' },
+          el('strong', {}, `Round ${rd.round}`),
+          el('span', { class: 'tag-inkitchen' }, 'In Kitchen')
+        ),
+        el('ul', { class: 'ordered-round-subitems' },
+          rd.items.map((i) => el('li', {}, `${i.qty} × ${i.name}`, el('span', {}, money(i.price * i.qty, state.menu?.currency))))
+        )
+      );
+    }));
+
+    // Calculate grand total across all rounds + current cart
+    const allOrderedItems = state.orderedRounds.flatMap((r) => r.items);
+    const grandBill = computeBill([...allOrderedItems, ...items], state.menu?.gst || { enabled: false });
+    grandTotalBox.hidden = false;
+    grandTotalEl.textContent = money(grandBill.total, state.menu?.currency);
+    $('#current-cart-heading').textContent = `ROUND ${state.orderedRounds.length + 1} (NEW ITEMS)`;
+    $('#cart-summary-label').textContent = `Round ${state.orderedRounds.length + 1} Subtotal`;
+    readyBtn.textContent = `Ready to Order Round ${state.orderedRounds.length + 1} ➔`;
+  } else {
+    alreadyOrderedSection.hidden = true;
+    grandTotalBox.hidden = true;
+    $('#current-cart-heading').textContent = 'ITEMS IN THIS ORDER';
+    $('#cart-summary-label').textContent = 'Subtotal';
+    readyBtn.textContent = 'Ready to Order ➔';
+  }
 
   if (!items.length) {
-    listEl.replaceChildren(el('li', { class: 'empty' }, 'Your cart is empty. Add some delicious dishes!'));
-    $('#ready-to-order-btn').disabled = true;
+    listEl.replaceChildren(el('li', { class: 'empty' },
+      state.orderedRounds.length > 0
+        ? 'Your current round is empty. Tap dishes on the menu to add your next round!'
+        : 'Your cart is empty. Tap dishes on the menu to order!'
+    ));
+    readyBtn.disabled = true;
     subtotalEl.textContent = money(0, state.menu?.currency);
     gstHintEl.textContent = '';
     return;
   }
 
-  $('#ready-to-order-btn').disabled = false;
+  readyBtn.disabled = false;
   subtotalEl.textContent = money(bill.total, state.menu?.currency);
   const gst = state.menu?.gst;
   if (gst && gst.enabled) {
@@ -304,7 +408,12 @@ function generateOrderQR() {
   if (!items.length) return;
 
   const table = state.table || 'Table 01';
+  const tableNum = table.replace(/\D/g, '').replace(/^0+/, '') || '1';
+  const roundNum = state.orderedRounds.length + 1;
+
   $('#qr-table-num').textContent = table;
+  $('#order-status-badge').textContent = `● READY TO ORDER (ROUND ${roundNum})`;
+  $('#qr-round-summary-heading').textContent = `ROUND ${roundNum} SUMMARY`;
   $('#qr-order-total-amount').textContent = money(bill.total, state.menu?.currency);
 
   const summaryList = $('#qr-summary-list');
@@ -313,21 +422,16 @@ function generateOrderQR() {
     el('strong', {}, money(line.price * line.qty, state.menu?.currency))
   )));
 
-  // Build payload
-  const payload = {
-    v: 1,
-    table,
-    items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, qty: i.qty }))
-  };
-
-  const json = JSON.stringify(payload);
-  // Full scanning URL so standard phone cameras can also open portal directly
+  // Build ultra-compact QR payload:
+  // e.g. "https://domain.com/admin.html#o=3:item_002*1,item_004*2"
+  // Length is only ~45-60 chars -> QR Version 3 (very large blocks, instant scan!)
+  const itemsSpec = items.map((i) => `${i.id}*${i.qty}`).join(',');
   const basePath = window.location.pathname.replace(/index\.html$/, '');
-  const importUrl = `${window.location.origin}${basePath}admin.html?import_order=${encodeURIComponent(btoa(unescape(encodeURIComponent(json))))}`;
+  const compactUrl = `${window.location.origin}${basePath}admin.html#o=${tableNum}:${itemsSpec}`;
 
   try {
     const qr = qrcode(0, 'M');
-    qr.addData(importUrl);
+    qr.addData(compactUrl);
     qr.make();
     // Render clean SVG tag
     const svgTag = qr.createSvgTag({ cellSize: 5, margin: 4, scalable: true });
@@ -382,11 +486,78 @@ $('#edit-order-btn')?.addEventListener('click', () => {
   renderCartDrawer();
 });
 
+$('#confirm-next-round-btn')?.addEventListener('click', () => {
+  confirmCurrentRound();
+});
+
+let unsubscribeTable = null;
+
+function syncCustomerTable(tableName) {
+  if (unsubscribeTable) {
+    unsubscribeTable();
+    unsubscribeTable = null;
+  }
+  if (!tableName) return;
+
+  if (DEMO) {
+    const checkDemoTable = () => {
+      try {
+        const raw = localStorage.getItem('rbs.demo.tables');
+        if (!raw) return;
+        const tables = JSON.parse(raw);
+        const tbl = tables[tableName];
+        if (tbl && (tbl.status === 'open' || tbl.status === 'bill_requested')) {
+          const count = tbl.items ? tbl.items.length : 0;
+          if (count > state.lastKnownItemCount) {
+            state.lastKnownItemCount = count;
+            if (state.ready && state.cart.size > 0) {
+              confirmCurrentRound(tbl.rounds || (state.orderedRounds.length + 1));
+            }
+          }
+        } else if (tbl && tbl.status === 'free') {
+          state.orderedRounds = [];
+          state.lastKnownItemCount = 0;
+          persistCart();
+        }
+      } catch (e) {
+        console.warn(e);
+      }
+    };
+    window.addEventListener('storage', checkDemoTable);
+    unsubscribeTable = () => window.removeEventListener('storage', checkDemoTable);
+    checkDemoTable();
+  } else {
+    Promise.all([
+      import(`${FIREBASE_CDN}/firebase-app.js`),
+      import(`${FIREBASE_CDN}/firebase-firestore.js`)
+    ]).then(([{ initializeApp }, { getFirestore, doc, onSnapshot }]) => {
+      const db = getFirestore(initializeApp(firebaseConfig));
+      unsubscribeTable = onSnapshot(doc(db, 'tables', tableName), (snap) => {
+        const data = snap.data();
+        if (data && (data.status === 'open' || data.status === 'bill_requested')) {
+          const count = data.items ? data.items.length : 0;
+          if (count > state.lastKnownItemCount) {
+            state.lastKnownItemCount = count;
+            if (state.ready && state.cart.size > 0) {
+              confirmCurrentRound(data.rounds || (state.orderedRounds.length + 1));
+            }
+          }
+        } else if (data && data.status === 'free') {
+          state.orderedRounds = [];
+          state.lastKnownItemCount = 0;
+          persistCart();
+        }
+      }, (err) => console.warn('Table sync error:', err));
+    }).catch((e) => console.warn(e));
+  }
+}
+
 function show(data) {
   state.menu = normaliseMenu(data);
   restorePersistedCart();
   showHeader();
   initTablePicker();
+  syncCustomerTable(state.table);
   render();
   updateCartUI();
 }

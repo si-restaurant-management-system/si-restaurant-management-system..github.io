@@ -176,8 +176,18 @@ img { display: block; }
 .cart-line-info small { color: var(--muted); font-size: 11px; }
 .cart-line-total { min-width: 55px; text-align: right; font-size: 13px; }
 .customer-cart-summary { padding-top: 10px; border-top: 1px solid var(--line); }
-.cart-summary-line { display: flex; justify-content: space-between; font-size: 16px; }
-.cart-summary-line strong { font-size: 18px; color: var(--terra); }
+.cart-summary-line { display: flex; justify-content: space-between; font-size: 15px; }
+.cart-summary-line strong { font-size: 17px; color: var(--terra); }
+.cart-grand-total-line { display: flex; justify-content: space-between; font-size: 14px; margin-top: 4px; color: var(--ink); }
+.cart-grand-total-line strong { font-size: 16px; }
+
+/* Multi-round history in customer drawer */
+.ordered-rounds-list { list-style: none; margin: 4px 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 140px; overflow-y: auto; }
+.ordered-round-item { padding: 8px 10px; background: var(--sand); border-radius: 8px; font-size: 12px; }
+.ordered-round-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.tag-inkitchen { padding: 2px 6px; background: var(--green-tint); border-radius: 4px; color: var(--green); font-weight: 700; font-size: 10px; }
+.ordered-round-subitems { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ordered-round-subitems li { display: flex; justify-content: space-between; color: var(--muted); }
 
 /* QR View */
 .status-ready-tag {
@@ -190,11 +200,24 @@ img { display: block; }
 .qr-instruction { font-size: 12px; color: var(--muted); margin: 0; }
 .qr-code-wrapper { display: flex; justify-content: center; align-items: center; padding: 12px; background: #fff; border: 2px solid var(--line); border-radius: 12px; margin: 4px auto; }
 .qr-code-wrapper svg { width: 175px; height: 175px; display: block; }
+.next-round-action-btn { margin: 6px 0; border-color: var(--green); color: var(--green); font-size: 12px; }
+.next-round-action-btn:hover { background: var(--green-tint); }
 .qr-order-preview { padding: 10px 14px; background: var(--cream); border: 1px solid var(--line); border-radius: 8px; }
 .qr-summary-list { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 90px; overflow-y: auto; font-size: 12px; }
 .qr-summary-list li { display: flex; justify-content: space-between; color: var(--ink); }
 .qr-total-line { display: flex; justify-content: space-between; font-size: 14px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .qr-total-line strong { color: var(--terra); }
+
+/* Toast notification when waiter accepts round */
+.order-accepted-toast {
+  position: fixed; top: -100px; left: 50%; transform: translateX(-50%); z-index: 1000;
+  width: calc(100% - 32px); max-width: 460px;
+  padding: 12px 18px; background: var(--green); color: #fff;
+  border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  font-weight: 700; font-size: 13px; text-align: center;
+  transition: top 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+.order-accepted-toast.visible { top: 16px; }
 
 .badge { padding: 3px 6px; background: #eee7dd; border-radius: 100px; color: var(--muted); font-size: 9px; font-weight: 700; white-space: nowrap; }
 .sold-out h3, .sold-out strong { color: var(--muted); }

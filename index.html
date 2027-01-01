@@ -82,11 +82,21 @@
           <label for="customer-table-select"><strong>Seated at:</strong></label>
           <select id="customer-table-select" aria-label="Select table number"></select>
         </div>
+        <div id="already-ordered-section" hidden>
+          <p class="kicker green">CONFIRMED IN KITCHEN</p>
+          <ul class="ordered-rounds-list" id="ordered-rounds-list"></ul>
+          <hr>
+        </div>
+        <p class="kicker" id="current-cart-heading">ITEMS IN THIS ORDER</p>
         <ul class="customer-cart-list" id="customer-cart-list"></ul>
         <div class="customer-cart-summary">
           <div class="cart-summary-line">
-            <span>Subtotal</span>
+            <span id="cart-summary-label">Subtotal</span>
             <strong id="customer-cart-subtotal">₹0</strong>
+          </div>
+          <div class="cart-grand-total-line" id="cart-grand-total-box" hidden>
+            <span>Table Total (All rounds):</span>
+            <strong id="customer-cart-grand-total">₹0</strong>
           </div>
           <p class="hint" id="customer-gst-hint"></p>
         </div>
@@ -107,19 +117,22 @@
         </div>
         <div class="qr-notice-box">
           <p class="qr-table-highlight">Table: <strong id="qr-table-num">Table 01</strong></p>
-          <p class="qr-instruction">Show this QR code to your server when they arrive at your table to confirm and print your KOT.</p>
+          <p class="qr-instruction">Show this QR code to your server to confirm your items and print your KOT.</p>
         </div>
         <div class="qr-code-wrapper" id="qr-code-container" role="img" aria-label="Order QR code"></div>
+        <button type="button" class="btn btn-outline btn-block next-round-action-btn" id="confirm-next-round-btn">
+          ✓ Waiter Scanned? Start Next Round (+)
+        </button>
         <div class="qr-order-preview">
-          <p class="kicker green">ORDER SUMMARY</p>
+          <p class="kicker green" id="qr-round-summary-heading">THIS ROUND SUMMARY</p>
           <ul class="qr-summary-list" id="qr-summary-list"></ul>
           <div class="qr-total-line">
-            <span>Total Payable:</span>
+            <span>Round Total:</span>
             <strong id="qr-order-total-amount">₹0</strong>
           </div>
         </div>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-outline" id="edit-order-btn">✏️ Edit Order</button>
+          <button type="button" class="btn btn-outline" id="edit-order-btn">✏️ Edit This Round</button>
           <button type="button" class="btn btn-primary" data-close-cart>Close</button>
         </div>
       </section>
