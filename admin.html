@@ -81,10 +81,14 @@
       <section class="card floor" data-pane-view="tables" aria-labelledby="floor-title">
         <div class="card-heading">
           <h2 id="floor-title">Tables</h2>
-          <span class="count" id="floor-summary"></span>
+          <div class="floor-heading-actions">
+            <button type="button" class="btn btn-primary btn-small" id="scan-qr-btn">📷 Scan Customer QR</button>
+            <span class="count" id="floor-summary"></span>
+          </div>
         </div>
         <div class="floor-grid" id="floor-grid"></div>
         <div class="floor-other">
+          <button type="button" class="btn btn-primary btn-large btn-scan-wide" id="scan-qr-btn-wide">📷 Scan Customer Order QR</button>
           <button type="button" class="btn btn-outline btn-large" data-target="Parcel">Parcel order</button>
           <button type="button" class="btn btn-outline btn-large" data-target="">Counter order (no table)</button>
         </div>
@@ -353,6 +357,39 @@
         <button type="submit" class="btn btn-primary" id="save-dish">Save changes</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- QR Scanner Dialog -->
+  <dialog id="scanner-dialog" class="scanner-dialog" aria-labelledby="scanner-dialog-title">
+    <div class="scanner-modal-content">
+      <div class="card-heading">
+        <div>
+          <p class="kicker green">TABLE SERVICE</p>
+          <h2 id="scanner-dialog-title">Scan Customer QR</h2>
+        </div>
+        <button type="button" class="btn btn-outline btn-small" id="close-scanner-btn" aria-label="Close">×</button>
+      </div>
+      <p class="hint">Point camera at customer's phone showing their "Ready to Order" QR code.</p>
+      
+      <div class="scanner-viewport-wrapper">
+        <video id="scanner-video" playsinline muted autoplay></video>
+        <canvas id="scanner-canvas" hidden></canvas>
+        <div class="scanner-guide-box">
+          <div class="scanner-laser"></div>
+        </div>
+        <p class="scanner-status" id="scanner-status">Starting camera…</p>
+      </div>
+
+      <div class="scanner-fallback-box">
+        <details>
+          <summary>Or paste / enter order data manually</summary>
+          <div class="stack" style="margin-top: 8px;">
+            <textarea id="scanner-manual-text" rows="2" placeholder="Paste order data or scan URL here..." aria-label="Order data"></textarea>
+            <button type="button" class="btn btn-outline btn-small" id="scanner-manual-submit">Load Order</button>
+          </div>
+        </details>
+      </div>
+    </div>
   </dialog>
 
   <div id="receipt" aria-hidden="true"></div>

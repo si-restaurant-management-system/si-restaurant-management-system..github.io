@@ -49,9 +49,82 @@
       <p class="empty">Loading menu…</p>
     </main>
 
+    <!-- Floating Customer Cart Bar -->
+    <aside class="customer-cart-bar" id="cart-bar" hidden aria-label="Current cart">
+      <div class="cart-bar-info">
+        <span class="cart-badge" id="cart-bar-count">0</span>
+        <div class="cart-bar-text">
+          <strong id="cart-bar-summary">0 items</strong>
+          <span class="cart-bar-total" id="cart-bar-total">₹0</span>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary" id="open-cart-btn">Ready to Order →</button>
+    </aside>
+
     <footer class="menu-footer">PRICES IN INR<span id="gst-note"></span>&nbsp; •&nbsp; ASK US ABOUT ALLERGENS</footer>
     <p class="demo-note" id="demo-note" hidden>Demo mode — <a href="admin.html">open the restaurant portal</a></p>
   </div>
+
+  <!-- Customer Order & QR Dialog -->
+  <dialog id="customer-order-dialog" class="customer-dialog" aria-labelledby="order-dialog-title">
+    <div class="customer-dialog-content">
+      <!-- Step 1: Review Order Items -->
+      <section id="cart-review-view">
+        <div class="card-heading">
+          <div>
+            <p class="kicker">YOUR TABLE</p>
+            <h2 id="order-dialog-title">Review Order</h2>
+          </div>
+          <button type="button" class="btn btn-outline btn-small" data-close-cart aria-label="Close">×</button>
+        </div>
+        <hr>
+        <div class="customer-table-row">
+          <label for="customer-table-select"><strong>Seated at:</strong></label>
+          <select id="customer-table-select" aria-label="Select table number"></select>
+        </div>
+        <ul class="customer-cart-list" id="customer-cart-list"></ul>
+        <div class="customer-cart-summary">
+          <div class="cart-summary-line">
+            <span>Subtotal</span>
+            <strong id="customer-cart-subtotal">₹0</strong>
+          </div>
+          <p class="hint" id="customer-gst-hint"></p>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" data-close-cart>+ Add more</button>
+          <button type="button" class="btn btn-primary" id="ready-to-order-btn">Ready to Order ➔</button>
+        </div>
+      </section>
+
+      <!-- Step 2: Ready to Order QR Screen -->
+      <section id="qr-display-view" hidden>
+        <div class="card-heading">
+          <div>
+            <span class="status-ready-tag" id="order-status-badge">● READY TO ORDER</span>
+            <h2 id="qr-dialog-title">Show QR to Server</h2>
+          </div>
+          <button type="button" class="btn btn-outline btn-small" data-close-cart aria-label="Close">×</button>
+        </div>
+        <div class="qr-notice-box">
+          <p class="qr-table-highlight">Table: <strong id="qr-table-num">Table 01</strong></p>
+          <p class="qr-instruction">Show this QR code to your server when they arrive at your table to confirm and print your KOT.</p>
+        </div>
+        <div class="qr-code-wrapper" id="qr-code-container" role="img" aria-label="Order QR code"></div>
+        <div class="qr-order-preview">
+          <p class="kicker green">ORDER SUMMARY</p>
+          <ul class="qr-summary-list" id="qr-summary-list"></ul>
+          <div class="qr-total-line">
+            <span>Total Payable:</span>
+            <strong id="qr-order-total-amount">₹0</strong>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" id="edit-order-btn">✏️ Edit Order</button>
+          <button type="button" class="btn btn-primary" data-close-cart>Close</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
   <script type="module" src="js/menu-app.js"></script>
 </body>
 </html>

@@ -26,6 +26,26 @@ export const money = (amount, currency = '₹') => currency + Number(amount).toL
   minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2, maximumFractionDigits: 2
 });
 
+const round2 = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+// CGST and SGST are each half the rate. "included" means menu prices already contain GST.
+export function computeBill(lines, gst, parcelFee = 0) {
+  const itemsSubtotal = round2(lines.reduce((sum, l) => sum + l.price * l.qty, 0));
+  const pFee = round2(Math.max(0, parcelFee));
+  const subtotal = round2(itemsSubtotal + pFee);
+  if (!gst?.enabled) return { itemsSubtotal, parcelFee: pFee, subtotal, gst: null, total: subtotal };
+  const { rate, included, gstin } = gst;
+  const taxable = included ? (subtotal * 100) / (100 + rate) : subtotal;
+  const half = round2((taxable * rate) / 200);
+  return {
+    itemsSubtotal,
+    parcelFee: pFee,
+    subtotal,
+    gst: { rate, included, gstin, cgst: half, sgst: half },
+    total: included ? subtotal : round2(subtotal + 2 * half)
+  };
+}
+
 export function normaliseMenu(data) {
   const items = data?.items ?? [];
   return {

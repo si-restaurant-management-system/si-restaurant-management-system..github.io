@@ -45,13 +45,19 @@ Because there is no backend server:
    - Horizontal scrollable **Category Tabs** (e.g., *Tiffin, Dosas, Meals, Biryani, Beverages*).
    - **Diet Filter Chips:** All | 🟢 Veg | 🔴 Non-Veg | 🟡 Egg.
    - **Instant Search Bar:** Client-side JavaScript search across dish names/descriptions (**0 extra Firestore reads**).
-2. **Dish Cards / Rows:**
+2. **Dish Cards / Rows & Customer Ordering:**
    - Displays Veg/Non-Veg/Egg indicator, dish name, price (`₹`), optional short description.
+   - **Order Selection:** Customers can tap `+ Add` or use steppers (`−` `qty` `+`) on any available dish to add it to their order.
    - **Optional Photos:**
      - If `image` is present: renders crisp thumbnail with native `loading="lazy"`.
      - If `image` is `null`: renders a clean, compact text-only row (ideal for 25+ dosa varieties).
-   - **Sold Out State:** Items with `available: false` show a clear `"Sold Out"` badge and muted styling.
-3. **Performance:**
+   - **Sold Out State:** Items with `available: false` show a clear `"Sold Out"` badge and muted styling with ordering disabled.
+3. **Floating Cart Bar & "Ready to Order" QR Code:**
+   - **Sticky Cart Bar:** Appears at the bottom when $\ge 1$ items are selected, showing total items and amount.
+   - **Order Review Drawer:** Lets customer select/verify their table number, modify item quantities, and review order totals.
+   - **"Ready to Order" QR Code:** Customer taps **"Ready to Order"** $\rightarrow$ generates an instant, zero-backend QR code on screen encoding their table and selected dishes.
+   - **Server Handover:** When the server arrives at the table, they scan this QR code with their mobile staff view, which automatically loads the items into the server's billing interface so they can immediately print the KOT.
+4. **Performance:**
    - Fetches entire menu in **1 Firestore read** (`config/menu`).
    - Targets `< 1.5s` initial load on 4G mobile networks.
    - Repeat visits render the menu cached in `localStorage` at once, then refresh it with the same single read. If the refresh fails, the cached menu stays on screen.
@@ -81,7 +87,8 @@ Because there is no backend server:
 
 #### D. Quick Billing & Daily Sales Summary *(Owner & Staff)*
 - Three views: **Tables**, **Order** and **Bills & sales**. On phones and tablets the bill opens as a slide-up sheet.
-- **Tables:** 20 tables shown as **Empty** or **Occupied** (with running amount), plus **Parcel** and **Counter (no table)** orders.
+- **Tables:** Configurable number of tables shown as **Empty**, **Occupied** (with running amount), or **Bill Requested**, plus **Parcel** and **Counter (no table)** orders.
+- **Customer QR Scanner:** Server can tap **"Scan Customer QR"** (or use device camera) to scan a table customer's "Ready to Order" QR code, automatically importing their chosen items directly into that table's cart.
 - **Order:**
   - One category open at a time, a **Popular today** group, search, and `+` / `-` quantity controls.
   - **Table orders:** *Send order / Add round & print KOT* saves the round in `tables/{table}`; later rounds are appended. *Bill paid · Print* creates the bill and frees the table. An unpaid copy can be printed first.

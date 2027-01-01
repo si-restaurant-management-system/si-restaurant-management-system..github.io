@@ -4,6 +4,7 @@ import { $, dietDot, el, money, normaliseMenu } from './common.js';
 import { computeBill, group, mergeLines, orderSignature, refocusGroup, removeOne, toast } from './portal-common.js';
 import { initHistory } from './admin-billing-history.js';
 import { billNo, printReceipt } from './receipt.js';
+import jsQR from './jsqr.js';
 
 const POPULAR = '★popular';
 const POPULAR_SIZE = 8;
@@ -362,6 +363,165 @@ export function initBilling({ onError }) {
     whileSaving('The item was not removed.', () => backend.editTable(target, (list) => removeOne(list, line)));
   }
 
+  // ---------- QR Order Import & Camera Scanner ----------
+
+  let scannerStream = null;
+  let scannerAnimId = null;
+
+  function parseOrderPayload(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    let str = raw.trim();
+    // Check if it's a URL
+    if (str.includes('import_order=')) {
+      const match = str.match(/import_order=([^&#]+)/);
+      if (match) {
+        try {
+          str = decodeURIComponent(escape(atob(decodeURIComponent(match[1]))));
+        } catch {
+          str = decodeURIComponent(match[1]);
+        }
+      }
+    }
+    try {
+      const parsed = JSON.parse(str);
+      if (parsed && Array.isArray(parsed.items) && parsed.items.length) {
+        return parsed;
+      }
+    } catch (e) {
+      console.warn('Could not parse order payload:', e);
+    }
+    return null;
+  }
+
+  function importCustomerOrder(raw) {
+    const order = parseOrderPayload(raw);
+    if (!order) {
+      toast('Invalid or unreadable order QR code.');
+      return false;
+    }
+
+    const tableList = tablesList();
+    let targetTable = order.table;
+    if (!tableList.includes(targetTable)) {
+      targetTable = tableList[0] || 'Table 01';
+    }
+
+    const cart = cartOf(targetTable);
+    let countAdded = 0;
+    for (const item of order.items) {
+      const menuItem = state.menu.items.find((m) => m.id === item.id) || item;
+      if (menuItem.available === false) continue;
+      const prev = cart.get(menuItem.id)?.qty || 0;
+      cart.set(menuItem.id, {
+        id: menuItem.id,
+        name: menuItem.name,
+        price: menuItem.price,
+        qty: prev + (item.qty || 1)
+      });
+      countAdded += item.qty || 1;
+    }
+    state.carts.set(targetTable, cart);
+
+    choose(targetTable);
+    openSheet();
+    toast(`Loaded order from Customer QR for ${targetTable} (${countAdded} items).`);
+    return true;
+  }
+
+  async function openScannerModal() {
+    const dialog = $('#scanner-dialog');
+    if (!dialog) return;
+    dialog.showModal();
+    const video = $('#scanner-video');
+    const statusText = $('#scanner-status');
+    statusText.textContent = 'Starting camera…';
+
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera not supported in this browser.');
+      }
+      scannerStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }
+      });
+      video.srcObject = scannerStream;
+      await video.play();
+      statusText.textContent = 'Align customer QR in frame';
+      startScanLoop();
+    } catch (err) {
+      console.warn('Camera error:', err);
+      statusText.textContent = 'Camera unavailable. Use manual paste below.';
+    }
+  }
+
+  function closeScannerModal() {
+    if (scannerAnimId) {
+      cancelAnimationFrame(scannerAnimId);
+      scannerAnimId = null;
+    }
+    if (scannerStream) {
+      scannerStream.getTracks().forEach((track) => track.stop());
+      scannerStream = null;
+    }
+    const dialog = $('#scanner-dialog');
+    if (dialog && dialog.open) dialog.close();
+  }
+
+  function startScanLoop() {
+    const video = $('#scanner-video');
+    const canvas = $('#scanner-canvas');
+    if (!video || !canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let detector = null;
+    if ('BarcodeDetector' in window) {
+      try {
+        detector = new BarcodeDetector({ formats: ['qr_code'] });
+      } catch (e) {
+        detector = null;
+      }
+    }
+
+    async function tick() {
+      if (!scannerStream || video.readyState !== video.HAVE_ENOUGH_DATA) {
+        scannerAnimId = requestAnimationFrame(tick);
+        return;
+      }
+
+      if (detector) {
+        try {
+          const codes = await detector.detect(video);
+          if (codes && codes.length > 0 && codes[0].rawValue) {
+            if (importCustomerOrder(codes[0].rawValue)) {
+              closeScannerModal();
+              return;
+            }
+          }
+        } catch (e) {
+          // Fallback to jsQR below
+        }
+      }
+
+      // Fallback decode with jsQR
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: 'dontInvert'
+      });
+
+      if (code && code.data) {
+        if (importCustomerOrder(code.data)) {
+          closeScannerModal();
+          return;
+        }
+      }
+
+      scannerAnimId = requestAnimationFrame(tick);
+    }
+
+    scannerAnimId = requestAnimationFrame(tick);
+  }
+
   // ---------- Events ----------
 
   $('#billing-tabs').addEventListener('click', (event) => {
@@ -393,8 +553,37 @@ export function initBilling({ onError }) {
   $('#print-kot').addEventListener('click', () => print(draft(pending()), 'kot'));
   $('#clear-bill').addEventListener('click', () => { state.carts.delete(state.target); renderBill(); });
 
+  $('#scan-qr-btn')?.addEventListener('click', openScannerModal);
+  $('#scan-qr-btn-wide')?.addEventListener('click', openScannerModal);
+  $('#close-scanner-btn')?.addEventListener('click', closeScannerModal);
+  $('#scanner-dialog')?.addEventListener('close', closeScannerModal);
+  $('#scanner-manual-submit')?.addEventListener('click', () => {
+    const val = $('#scanner-manual-text')?.value;
+    if (importCustomerOrder(val)) {
+      $('#scanner-manual-text').value = '';
+      closeScannerModal();
+    }
+  });
+
+  // Check URL on startup for direct camera scan (e.g. ?import_order=...)
+  function checkUrlOrderImport() {
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const rawOrder = urlParams.get('import_order');
+      if (rawOrder) {
+        // Clear param from URL without reload
+        const newUrl = window.location.pathname + window.location.hash;
+        window.history.replaceState({}, '', newUrl);
+        importCustomerOrder(rawOrder);
+      }
+    } catch (e) {
+      console.warn('URL order import error:', e);
+    }
+  }
+
   renderBill();
   showPane('tables');
+  setTimeout(checkUrlOrderImport, 150);
 
   return {
     setMenu(menu) {

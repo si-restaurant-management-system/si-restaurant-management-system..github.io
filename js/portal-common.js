@@ -1,25 +1,6 @@
 // Billing, table and portal helpers. Kept out of common.js so the public menu never downloads them.
-import { $, el } from './common.js';
-
-const round2 = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
-
-// CGST and SGST are each half the rate. "included" means menu prices already contain GST.
-export function computeBill(lines, gst, parcelFee = 0) {
-  const itemsSubtotal = round2(lines.reduce((sum, l) => sum + l.price * l.qty, 0));
-  const pFee = round2(Math.max(0, parcelFee));
-  const subtotal = round2(itemsSubtotal + pFee);
-  if (!gst?.enabled) return { itemsSubtotal, parcelFee: pFee, subtotal, gst: null, total: subtotal };
-  const { rate, included, gstin } = gst;
-  const taxable = included ? (subtotal * 100) / (100 + rate) : subtotal;
-  const half = round2((taxable * rate) / 200);
-  return {
-    itemsSubtotal,
-    parcelFee: pFee,
-    subtotal,
-    gst: { rate, included, gstin, cgst: half, sgst: half },
-    total: included ? subtotal : round2(subtotal + 2 * half)
-  };
-}
+import { $, computeBill, el } from './common.js';
+export { computeBill };
 
 // Combines the same dish ordered in different rounds.
 export function mergeLines(lines) {
