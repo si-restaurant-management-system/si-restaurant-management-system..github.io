@@ -56,7 +56,8 @@ Because there is no backend server:
    - **Sticky Cart Bar:** Appears at the bottom when $\ge 1$ items are selected, showing total items and amount.
    - **Order Review Drawer:** Lets customer select/verify their table number, modify item quantities, and review order totals.
    - **"Ready to Order" QR Code:** Customer taps **"Ready to Order"** $\rightarrow$ generates an instant, zero-backend QR code on screen encoding their table and selected dishes.
-   - **Server Handover:** When the server arrives at the table, they scan this QR code with their mobile staff view, which automatically loads the items into the server's billing interface so they can immediately print the KOT.
+   - **Server Handover:** When the server arrives at the table, they scan this QR code with their mobile staff view, which automatically loads the items into the server's billing interface so they can immediately print the KOT. Only dishes on the menu with positive whole quantities are accepted, and names and prices always come from the menu, never from the QR.
+   - **Next Round:** Once the server sends the order, the customer's page starts the next round by itself. It follows `tableStatus/{tableName}`, which holds no dishes or prices.
 4. **Performance:**
    - Fetches entire menu in **1 Firestore read** (`config/menu`).
    - Targets `< 1.5s` initial load on 4G mobile networks.
@@ -192,9 +193,15 @@ restaurant-template/
   "updatedAt": "ServerTimestamp"
 }
 ```
-`status` becomes `"free"` (with `billId`) once paid.
+`status` becomes `"free"` (with `billId`) once paid. Only the Owner and valid staff can read this document.
 
-### 5.4 `private/staffAccess` (Single Document — Owner Read/Write Only)
+### 5.4 `tableStatus/{tableName}` (Public Table Status)
+```json
+{ "status": "open", "rounds": 2, "lines": 3, "updatedAt": "ServerTimestamp" }
+```
+Written together with the table session, so a customer's phone can follow its table without seeing the order. It must never carry dishes or prices.
+
+### 5.5 `private/staffAccess` (Single Document — Owner Read/Write Only)
 ```json
 {
   "code": "482910",
@@ -202,7 +209,7 @@ restaurant-template/
 }
 ```
 
-### 5.5 `staff_sessions/{uid}` (Active Staff Devices)
+### 5.6 `staff_sessions/{uid}` (Active Staff Devices)
 ```json
 {
   "code": "482910",
@@ -214,7 +221,7 @@ restaurant-template/
 
 ## 6. Security Rules
 
-The published rules are in [`firestore.rules`](firestore.rules). They also cover `tables/{tableName}`: staff can add rounds and close a table with a matching bill, but only the Owner can remove ordered items or delete a table.
+The published rules are in [`firestore.rules`](firestore.rules). They also cover `tables/{tableName}`: only staff and the Owner can read an order, staff can add rounds and close a table with a matching bill, and only the Owner can remove ordered items or delete a table. `tableStatus/{tableName}` is the only table data the public can read, one table at a time.
 
 ### 6.1 `firestore.rules` (core access)
 ```javascript

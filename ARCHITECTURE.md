@@ -30,7 +30,7 @@ flowchart LR
   C --> U
   S --> A
   O --> A
-  U -- "read config/menu" --> DB
+  U -- "read config/menu,<br/>follow tableStatus" --> DB
   A -- "sign in" --> AU
   A -- "menu, tables, bills" --> DB
   A -- "dish photos" --> ST
@@ -70,7 +70,6 @@ flowchart TD
 ## 3. Order flow
 
 The customer never writes to the database. The order travels from the customer's screen to the staff camera inside a QR code.
-
 ```mermaid
 sequenceDiagram
   autonumber
@@ -88,14 +87,15 @@ sequenceDiagram
   S->>A: Scan the QR
   A->>A: Look up names and prices in the live menu
   S->>A: Send order and print KOT
-  A->>DB: Append round to tables/Table 04 (transaction)
+  A->>DB: Append round to tables/Table 04 and tableStatus/Table 04
   A->>P: Kitchen ticket
+  DB-->>U: tableStatus changes, next round starts
   S->>A: Bill paid
   A->>DB: Create orders/date-number and free the table (one transaction)
   A->>P: GST bill
 ```
 
-The QR carries only dish IDs and quantities. For dishes on the menu, names and prices come from the staff device's copy, not from the QR.
+The QR is made on the customer's phone, so the portal trusts only the dish IDs and quantities in it. It rejects dishes that are not on the menu or are sold out, and quantities that are not positive whole numbers. Names and prices always come from the menu.
 
 ## 4. Table lifecycle
 
@@ -120,6 +120,7 @@ erDiagram
   TABLES ||--o{ LINE : "has rounds of"
   ORDERS ||--|{ LINE : bills
   MENU_ITEM ||--o{ LINE : "copied into"
+  TABLES ||--|| TABLE_STATUS : "public copy"
   STAFF_ACCESS ||--o{ STAFF_SESSION : validates
 ```
 
@@ -127,6 +128,7 @@ erDiagram
 |---|---|
 | `config/menu` | Restaurant details, GST, parcel settings, categories and every dish, in one document. |
 | `tables/{table}` | Open order: status, session ID, rounds, items. |
+| `tableStatus/{table}` | Status, round count and line count only. The customer's phone follows it. |
 | `orders/{yyyy-mm-dd-n}` | Paid bill. The ID makes a day's bill numbers unique. |
 | `private/staffAccess` | Today's 6-digit code and its expiry. |
 | `staff_sessions/{uid}` | The code each staff device signed in with. |
@@ -139,15 +141,15 @@ Enforced by [firestore.rules](firestore.rules) and [storage.rules](storage.rules
 | Data | Public | Staff | Owner |
 |---|---|---|---|
 | Menu | read | read | read, write |
-| Tables | read | create, add rounds, request bill, settle | everything |
+| Tables (the order) | none | read, create, add rounds, request bill, settle | everything |
+| Table status | read one table | read, write | everything |
 | Bills | none | read, create | everything |
 | Staff code | none | none | read, write |
 | Dish photos | read | read | upload |
 
 - **Owner:** Google sign-in with the verified email named in the rules.
 - **Staff:** anonymous sign-in plus today's code. Rotating the code or passing midnight ends the session.
-- **Known limitation:** `tables/{table}` is publicly readable, so anyone who knows the project ID can read open table orders. Bills are not public.
-- **Known limitation:** the QR importer also accepts a hand-made payload with an unknown dish ID and its own price. Staff should check the items before sending.
+- **Table status is public on purpose:** it shows that a table is occupied, and how many rounds and lines it has, but no dishes or prices.
 
 ## 7. Performance and cost
 
