@@ -426,8 +426,8 @@ function generateOrderQR() {
   // e.g. "https://domain.com/admin.html#o=3:item_002*1,item_004*2"
   // Length is only ~45-60 chars -> QR Version 3 (very large blocks, instant scan!)
   const itemsSpec = items.map((i) => `${i.id}*${i.qty}`).join(',');
-  const basePath = window.location.pathname.replace(/index\.html$/, '');
-  const compactUrl = `${window.location.origin}${basePath}admin.html#o=${tableNum}:${itemsSpec}`;
+  // Resolved against this page, so it works whatever the menu page is called.
+  const compactUrl = `${new URL('admin.html', window.location.href).href}#o=${tableNum}:${itemsSpec}`;
 
   try {
     const qr = qrcode(0, 'M');

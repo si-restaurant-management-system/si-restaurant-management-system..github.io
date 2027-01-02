@@ -39,7 +39,7 @@ Because there is no backend server:
 
 ## 3. Functional Requirements
 
-### 3.1 Customer App (`index.html`) — Public View-Only Menu
+### 3.1 Customer App (`users.html`) — Public View-Only Menu
 1. **Menu Display:**
    - Restaurant name, optional tagline/timings header.
    - Horizontal scrollable **Category Tabs** (e.g., *Tiffin, Dosas, Meals, Biryani, Beverages*).
@@ -111,17 +111,22 @@ Each restaurant uses a repository created from one **Master Template Repo**:
 
 ```text
 restaurant-template/
-├── index.html                  # Public Customer Menu (Read-Only)
+├── index.html                  # Marketing page for the product
+├── users.html                  # Public Customer Menu (Read-Only)
 ├── admin.html                  # Owner & Staff Portal
+├── ARCHITECTURE.md             # Architecture diagrams
 ├── css/
+│   ├── landing.css             # Marketing page styles and animations
 │   └── styles.css              # Mobile-first CSS + @media print receipt styles
 ├── js/
+│   ├── landing.js              # Marketing page motion and tabs
 │   ├── firebase-config.js      # Restaurant-specific Firebase config + Owner Gmail
 │   ├── menu-app.js             # Customer menu rendering, filtering, lazy images
 │   ├── admin-auth.js           # Gmail Auth + 6-Digit Staff Code session logic
 │   ├── admin-menu.js           # Owner-only Menu CRUD, Starter Gallery, Canvas WebP uploader, Conditional Bulk Import
 │   └── admin-billing.js        # Quick Bill builder, Print Receipt, Today's Sales Summary
 ├── assets/
+│   ├── screens/                # App screenshots used on the marketing page
 │   └── stock/                  # ~40 compressed South Indian .webp images (~25-35 KB each)
 │       ├── idli.webp
 │       ├── masala-dosa.webp
@@ -304,14 +309,14 @@ service firebase.storage {
 2. **Firebase:** Create Firebase project → enable **Firestore**, **Auth** (Google + Anonymous), and **Storage** (US region + $1 billing alert).
 3. **Config:** Update `js/firebase-config.js`, `firestore.rules`, and `storage.rules` with the restaurant's `firebaseConfig` & Owner Gmail → publish rules + add GitHub Pages domain to Firebase Auth **Authorized Domains**.
 4. **Menu Upload:** Snap physical menu → run LLM prompt to produce JSON → log into `admin.html` via Owner Gmail → paste into the **Initial Setup Bulk Import** → click Publish.
-5. **Go Live:** Generate printable QR code pointing to `https://<restaurant>.github.io/`.
+5. **Go Live:** Generate printable QR codes pointing to `https://<restaurant>.github.io/users.html` (add `?t=4` to pre-select Table 04).
 
 ---
 
 ## 9. Roadmap (Out of Scope for v1)
 
 ### Phase 2 (Planned / On Request)
-- **Customer Self-Ordering:** Allow customers to place table orders directly from `index.html` (via Anonymous Auth + rate-limiting/App Check).
+- **Customer Self-Ordering:** Allow customers to place table orders directly from `users.html` (via Anonymous Auth + rate-limiting/App Check).
 - **Kitchen Display & Order Status Workflow:** Live status progression (`pending` → `preparing` → `served` → `paid`) across kitchen & cashier tablets via `onSnapshot()`.
 - **Multi-Language Support:** Regional South Indian language toggles (Kannada, Tamil, Telugu, Malayalam) for menu item names.
 - **Discounts:** Configurable discount lines on printed bills.

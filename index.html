@@ -3,141 +3,398 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Menu</title>
-  <meta name="description" content="Browse our South Indian menu with prices, dish search and veg, non-veg and egg filters.">
+  <title>South Indian Restaurant Management System — QR menu, KOT &amp; GST billing</title>
+  <meta name="description" content="A QR menu, table orders, kitchen tickets and GST billing for darshinis, Udupi hotels, tiffin centres and messes. Runs in the browser, with no app to install and no server to maintain.">
+  <meta property="og:title" content="South Indian Restaurant Management System">
+  <meta property="og:description" content="Scan. Order. Print the KOT. A QR menu and billing system for South Indian restaurants.">
+  <meta property="og:image" content="assets/screens/admin-tables.webp">
+  <script>
+    // Table links such as "/?t=4" were printed before the menu moved to users.html.
+    {
+      const query = new URLSearchParams(location.search);
+      if (query.has('t') || query.has('table')) location.replace('users.html' + location.search + location.hash);
+      else document.documentElement.classList.add('js');
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,400&display=swap">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,400;1,9..144,600&display=swap">
+  <link rel="stylesheet" href="css/landing.css">
   <link rel="icon" href="assets/icons/curry-leaf.svg" type="image/svg+xml">
 </head>
-<body class="customer">
-  <div class="phone">
-    <header class="banner">
-      <div class="doodles" aria-hidden="true">
-        <img src="assets/doodles/masala-dosa.svg" alt="" style="left:6.9px;top:4.8px">
-        <img src="assets/doodles/curry-leaf-sprig.svg" alt="" style="left:5.5px;top:128.9px">
-        <img src="assets/doodles/banana-leaf.svg" alt="" style="right:4.1px;top:12.3px">
-        <img src="assets/doodles/idli.svg" alt="" style="right:29.1px;top:5.5px">
-        <img src="assets/doodles/ring-vada.svg" alt="" style="right:12.8px;top:14.8px">
-        <img src="assets/doodles/davara.svg" alt="" style="right:5.8px;top:152.6px">
-        <img src="assets/doodles/steel-tumbler.svg" alt="" style="right:12px;top:128.6px">
-        <img src="assets/doodles/coffee-steam.svg" alt="" style="right:21.3px;top:113.5px">
-      </div>
-      <p class="banner-kicker">SOUTH INDIAN KITCHEN</p>
-      <h1 id="restaurant-name">&nbsp;</h1>
-      <p class="banner-tagline" id="tagline" hidden></p>
-      <p class="banner-timings" id="timings" hidden></p>
-      <p class="banner-imprint">THE MENU</p>
-    </header>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
 
-    <div class="menu-controls" id="controls">
-      <label class="search search-large">
-        <img src="assets/icons/search.svg" alt="">
-        <input type="search" id="search" placeholder="Search dishes" aria-label="Search dishes" autocomplete="off">
-      </label>
-      <div class="diet-filters" id="diet-filters" role="group" aria-label="Diet filter">
-        <button type="button" class="pill" data-diet="all" aria-pressed="true">All</button>
-        <button type="button" class="pill" data-diet="veg" aria-pressed="false"><span class="dot dot-veg"></span>Veg</button>
-        <button type="button" class="pill" data-diet="nonveg" aria-pressed="false"><span class="dot dot-nonveg"></span>Non-Veg</button>
-        <button type="button" class="pill" data-diet="egg" aria-pressed="false"><span class="dot dot-egg"></span>Egg</button>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="logo" href="#top">
+        <span class="logo-seal"><img src="assets/icons/curry-leaf.svg" alt=""></span>
+        <span class="logo-name"><small>SOUTH INDIAN</small>Restaurant Management System</span>
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#how">How it works</a>
+        <a href="#platform">Platform</a>
+        <a href="#features">Features</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost" href="admin.html">Staff login</a>
+        <a class="btn btn-primary" href="users.html">View menu</a>
       </div>
-      <nav class="category-tabs" id="tabs" aria-label="Categories"></nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <div class="hero-doodles" aria-hidden="true">
+        <img src="assets/doodles/masala-dosa.svg" alt="">
+        <img src="assets/doodles/idli.svg" alt="">
+        <img src="assets/doodles/ring-vada.svg" alt="">
+        <img src="assets/doodles/steel-tumbler.svg" alt="">
+        <img src="assets/doodles/banana-leaf.svg" alt="">
+        <img src="assets/doodles/curry-leaf-sprig.svg" alt="">
+        <img src="assets/doodles/davara.svg" alt="">
+      </div>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="kicker green">FOR DARSHINIS · UDUPI HOTELS · TIFFIN CENTRES · MESSES</p>
+          <h1>
+            <span class="word">Scan.</span>
+            <span class="word">Order.</span>
+            <span class="word accent">Print the KOT.</span>
+          </h1>
+          <p class="lead">A digital QR menu, table orders, kitchen tickets and GST billing for South Indian restaurants. It runs in any phone browser, with <strong>no app to install</strong> and <strong>no server to maintain</strong>.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-large" href="#contact">Get it for your restaurant →</a>
+            <a class="btn btn-outline btn-large" href="users.html">See the live menu</a>
+          </div>
+          <ul class="hero-points">
+            <li>No customer login</li>
+            <li>Runs on free hosting tiers</li>
+            <li>CGST + SGST ready</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="steam" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="phone-frame hero-phone">
+            <img class="is-active" src="assets/screens/customer-menu.webp" alt="Customer QR menu with dosas, prices and a cart bar" width="780" height="1560">
+            <img src="assets/screens/customer-cart.webp" alt="Customer reviewing the order for Table 04" width="780" height="1560">
+            <img src="assets/screens/customer-qr.webp" alt="Order QR code to show to the server" width="780" height="1560">
+          </div>
+          <div class="float-card float-a" aria-hidden="true"><span class="tick">✓</span><div><strong>Table 04</strong><small>Order scanned</small></div></div>
+          <div class="float-card float-b" aria-hidden="true"><span class="emoji">🧾</span><div><strong>KOT printed</strong><small>2 × Masala Dosa</small></div></div>
+          <div class="float-card float-c" aria-hidden="true"><div><small>Today’s sales</small><strong>₹2,493.76</strong></div><span class="spark"><i></i><i></i><i></i><i></i><i></i></span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Marquee -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>QR menu</span><span>Veg · Non-Veg · Egg filters</span><span>Table orders</span><span>Rounds &amp; KOT</span><span>Parcel &amp; counter</span><span>GST billing</span><span>Sold-out toggle</span><span>Daily staff code</span><span>Sales summary</span>
+        <span>QR menu</span><span>Veg · Non-Veg · Egg filters</span><span>Table orders</span><span>Rounds &amp; KOT</span><span>Parcel &amp; counter</span><span>GST billing</span><span>Sold-out toggle</span><span>Daily staff code</span><span>Sales summary</span>
+      </div>
     </div>
 
-    <main class="dish-list" id="dish-list" aria-live="polite">
-      <p class="empty">Loading menu…</p>
-    </main>
-
-    <!-- Floating Customer Cart Bar -->
-    <aside class="customer-cart-bar" id="cart-bar" hidden aria-label="Current cart">
-      <div class="cart-bar-info">
-        <span class="cart-badge" id="cart-bar-count">0</span>
-        <div class="cart-bar-text">
-          <strong id="cart-bar-summary">0 items</strong>
-          <span class="cart-bar-total" id="cart-bar-total">₹0</span>
+    <!-- Problem -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">WHY IT MATTERS</p>
+          <h2>Rush hour shouldn’t run on shouted orders</h2>
+        </div>
+        <div class="compare">
+          <article class="compare-card before reveal">
+            <h3>Without it</h3>
+            <ul>
+              <li>Reprinting menu cards every time a price changes</li>
+              <li>Orders lost between the table and the kitchen</li>
+              <li>Guests asking for dishes that ran out an hour ago</li>
+              <li>Adding up the day’s bills by hand at closing</li>
+            </ul>
+          </article>
+          <article class="compare-card after reveal">
+            <h3>With it</h3>
+            <ul>
+              <li>Change a price once and the QR menu is updated</li>
+              <li>The guest’s order is scanned straight into the table bill</li>
+              <li>One tap marks a dish Sold Out on every phone’s next visit</li>
+              <li>Today’s total, bill count and GST are always on screen</li>
+            </ul>
+          </article>
         </div>
       </div>
-      <button type="button" class="btn btn-primary" id="open-cart-btn">Ready to Order →</button>
-    </aside>
+    </section>
 
-    <footer class="menu-footer">PRICES IN INR<span id="gst-note"></span>&nbsp; •&nbsp; ASK US ABOUT ALLERGENS</footer>
-    <p class="demo-note" id="demo-note" hidden>Demo mode — <a href="admin.html">open the restaurant portal</a></p>
-  </div>
+    <!-- Motion graphic: order journey -->
+    <section class="section section-dark" id="how">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker light">HOW IT WORKS</p>
+          <h2>From table to kitchen in five moves</h2>
+          <button type="button" class="motion-toggle" id="motion-toggle" aria-pressed="false">❚❚ Pause animations</button>
+        </div>
 
-  <!-- Customer Order & QR Dialog -->
-  <dialog id="customer-order-dialog" class="customer-dialog" aria-labelledby="order-dialog-title">
-    <div class="customer-dialog-content">
-      <!-- Step 1: Review Order Items -->
-      <section id="cart-review-view">
-        <div class="card-heading">
-          <div>
-            <p class="kicker">YOUR TABLE</p>
-            <h2 id="order-dialog-title">Review Order</h2>
-          </div>
-          <button type="button" class="btn btn-outline btn-small" data-close-cart aria-label="Close">×</button>
-        </div>
-        <hr>
-        <div class="customer-table-row">
-          <label for="customer-table-select"><strong>Seated at:</strong></label>
-          <select id="customer-table-select" aria-label="Select table number"></select>
-        </div>
-        <div id="already-ordered-section" hidden>
-          <p class="kicker green">CONFIRMED IN KITCHEN</p>
-          <ul class="ordered-rounds-list" id="ordered-rounds-list"></ul>
-          <hr>
-        </div>
-        <p class="kicker" id="current-cart-heading">ITEMS IN THIS ORDER</p>
-        <ul class="customer-cart-list" id="customer-cart-list"></ul>
-        <div class="customer-cart-summary">
-          <div class="cart-summary-line">
-            <span id="cart-summary-label">Subtotal</span>
-            <strong id="customer-cart-subtotal">₹0</strong>
-          </div>
-          <div class="cart-grand-total-line" id="cart-grand-total-box" hidden>
-            <span>Table Total (All rounds):</span>
-            <strong id="customer-cart-grand-total">₹0</strong>
-          </div>
-          <p class="hint" id="customer-gst-hint"></p>
-        </div>
-        <div class="dialog-actions">
-          <button type="button" class="btn btn-outline" data-close-cart>+ Add more</button>
-          <button type="button" class="btn btn-primary" id="ready-to-order-btn">Ready to Order ➔</button>
-        </div>
-      </section>
+        <div class="journey reveal" id="journey">
+          <ol class="journey-steps">
+            <li><button type="button" aria-current="step"><b>1</b><span><strong>Scan the table</strong><small>The guest scans the table QR. The menu opens in the browser.</small></span><i class="progress"></i></button></li>
+            <li><button type="button"><b>2</b><span><strong>Pick dishes</strong><small>Search, filter and add. The running total is always visible.</small></span><i class="progress"></i></button></li>
+            <li><button type="button"><b>3</b><span><strong>Show the order QR</strong><small>“Ready to order” turns the cart into a QR. No server round-trip.</small></span><i class="progress"></i></button></li>
+            <li><button type="button"><b>4</b><span><strong>Scan &amp; print KOT</strong><small>Staff scan it, the table bill fills in and the kitchen ticket prints.</small></span><i class="progress"></i></button></li>
+            <li><button type="button"><b>5</b><span><strong>Bill &amp; close</strong><small>Print the GST bill. The table frees up and sales update.</small></span><i class="progress"></i></button></li>
+          </ol>
 
-      <!-- Step 2: Ready to Order QR Screen -->
-      <section id="qr-display-view" hidden>
-        <div class="card-heading">
-          <div>
-            <span class="status-ready-tag" id="order-status-badge">● READY TO ORDER</span>
-            <h2 id="qr-dialog-title">Show QR to Server</h2>
+          <div class="journey-stage" aria-hidden="true">
+            <div class="scene is-active scene-scan">
+              <div class="table-tent">
+                <strong>Table 04</strong>
+                <div class="tent-qr" id="tent-qr"></div>
+                <small>Scan for the menu</small>
+              </div>
+              <div class="viewfinder"><span class="beam"></span></div>
+            </div>
+
+            <div class="scene scene-pick">
+              <div class="phone-frame">
+                <img src="assets/screens/customer-menu.webp" alt="" width="780" height="1560" loading="lazy">
+              </div>
+              <span class="chip chip-1">+ Masala Dosa</span>
+              <span class="chip chip-2">+ Filter Coffee</span>
+              <span class="chip chip-3">+ Idli Vada</span>
+              <span class="cart-pop">🛒 <b>4</b></span>
+            </div>
+
+            <div class="scene scene-qr">
+              <div class="phone-frame">
+                <img src="assets/screens/customer-qr.webp" alt="" width="780" height="1560" loading="lazy">
+                <span class="beam"></span>
+              </div>
+              <span class="pop-pill">✓ Loaded into Table 04</span>
+            </div>
+
+            <div class="scene scene-kot">
+              <div class="printer">
+                <div class="printer-body"><span></span></div>
+                <div class="paper-slot">
+                  <div class="paper">
+                    <p class="paper-title">KITCHEN ORDER</p>
+                    <p>Table 04 · Round 1</p>
+                    <hr>
+                    <p class="row"><span>Masala Dosa</span><b>2</b></p>
+                    <p class="row"><span>Filter Coffee</span><b>1</b></p>
+                    <p class="row"><span>Idli Vada Combo</span><b>1</b></p>
+                    <hr>
+                    <p>Fresh off the tawa 🔥</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="scene scene-bill">
+              <div class="sales-card">
+                <p class="kicker green">TODAY’S SALES</p>
+                <strong class="sales-figure" id="sales-figure" data-from="2199.76" data-to="2493.76">₹2,493.76</strong>
+                <div class="bars"><i style="--h:35%"></i><i style="--h:52%"></i><i style="--h:44%"></i><i style="--h:70%"></i><i style="--h:58%"></i><i style="--h:82%"></i><i style="--h:96%"></i></div>
+                <p class="sales-toast">🧾 Bill #007 paid · ₹294 · Table 04 is free</p>
+              </div>
+            </div>
           </div>
-          <button type="button" class="btn btn-outline btn-small" data-close-cart aria-label="Close">×</button>
         </div>
-        <div class="qr-notice-box">
-          <p class="qr-table-highlight">Table: <strong id="qr-table-num">Table 01</strong></p>
-          <p class="qr-instruction">Show this QR code to your server to confirm your items and print your KOT.</p>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section class="section" id="platform">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">INSIDE THE PLATFORM</p>
+          <h2>Built for the counter, not the back office</h2>
+          <p class="muted">Real screens from the app, shown with sample data.</p>
         </div>
-        <div class="qr-code-wrapper" id="qr-code-container" role="img" aria-label="Order QR code"></div>
-        <button type="button" class="btn btn-outline btn-block next-round-action-btn" id="confirm-next-round-btn">
-          ✓ Waiter Scanned? Start Next Round (+)
-        </button>
-        <div class="qr-order-preview">
-          <p class="kicker green" id="qr-round-summary-heading">THIS ROUND SUMMARY</p>
-          <ul class="qr-summary-list" id="qr-summary-list"></ul>
-          <div class="qr-total-line">
-            <span>Round Total:</span>
-            <strong id="qr-order-total-amount">₹0</strong>
+
+        <div class="tabs reveal" role="tablist" aria-label="Restaurant portal screens">
+          <button type="button" role="tab" id="tab-tables" aria-controls="panel-tables" aria-selected="true">Tables</button>
+          <button type="button" role="tab" id="tab-order" aria-controls="panel-order" aria-selected="false" tabindex="-1">Order taking</button>
+          <button type="button" role="tab" id="tab-bills" aria-controls="panel-bills" aria-selected="false" tabindex="-1">Bills &amp; sales</button>
+          <button type="button" role="tab" id="tab-menu" aria-controls="panel-menu" aria-selected="false" tabindex="-1">Menu manager</button>
+        </div>
+
+        <div class="browser reveal">
+          <div class="browser-bar" aria-hidden="true"><i></i><i></i><i></i><span>your-restaurant.github.io/admin.html</span></div>
+          <figure role="tabpanel" id="panel-tables" aria-labelledby="tab-tables">
+            <img src="assets/screens/admin-tables.webp" alt="Table grid showing empty, occupied and bill-requested tables with running amounts" width="1920" height="1200" loading="lazy">
+            <figcaption>See every table at a glance: empty, occupied or asking for the bill.</figcaption>
+          </figure>
+          <figure role="tabpanel" id="panel-order" aria-labelledby="tab-order" hidden>
+            <img src="assets/screens/admin-order.webp" alt="Order screen with popular dishes and the Table 02 bill with CGST and SGST" width="1920" height="1200" loading="lazy">
+            <figcaption>Tap dishes, add a new round and print only that round’s kitchen ticket.</figcaption>
+          </figure>
+          <figure role="tabpanel" id="panel-bills" aria-labelledby="tab-bills" hidden>
+            <img src="assets/screens/admin-bills.webp" alt="Today's sales total and list of recent bills with re-print buttons" width="1920" height="1200" loading="lazy">
+            <figcaption>Today’s total, GST collected and one-click reprints.</figcaption>
+          </figure>
+          <figure role="tabpanel" id="panel-menu" aria-labelledby="tab-menu" hidden>
+            <img src="assets/screens/admin-menu.webp" alt="Menu manager with availability switches and edit buttons" width="1920" height="1200" loading="lazy">
+            <figcaption>Edit prices and flip a dish to Sold Out in one tap.</figcaption>
+          </figure>
+        </div>
+
+        <div class="phones">
+          <figure class="reveal">
+            <div class="phone-frame"><img src="assets/screens/customer-menu.webp" alt="QR menu with categories and diet filters" width="780" height="1560" loading="lazy"></div>
+            <figcaption><strong>Browse</strong> Categories, search and diet filters</figcaption>
+          </figure>
+          <figure class="reveal">
+            <div class="phone-frame"><img src="assets/screens/customer-cart.webp" alt="Order review with table selection and quantities" width="780" height="1560" loading="lazy"></div>
+            <figcaption><strong>Review</strong> Pick the table and adjust quantities</figcaption>
+          </figure>
+          <figure class="reveal">
+            <div class="phone-frame"><img src="assets/screens/customer-qr.webp" alt="Order QR code with round summary" width="780" height="1560" loading="lazy"></div>
+            <figcaption><strong>Order</strong> Show the QR to your server</figcaption>
+          </figure>
+        </div>
+
+        <div class="food-strip reveal">
+          <img src="assets/stock/masala-dosa.webp" alt="Masala dosa on a banana leaf" width="500" height="500" loading="lazy">
+          <img src="assets/stock/idli-vada.webp" alt="Idli and vada with sambar and chutney" width="500" height="500" loading="lazy">
+          <img src="assets/stock/filter-coffee.webp" alt="South Indian filter coffee" width="500" height="500" loading="lazy">
+          <p><strong>Starter food photos included.</strong> Use them, upload your own from a phone, or keep the menu text-only.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section section-sand" id="features">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">FEATURES</p>
+          <h2>Everything a busy tiffin centre needs</h2>
+        </div>
+        <div class="features">
+          <article class="feature reveal"><span class="icon">📱</span><h3>QR menu</h3><p>Opens in any browser. Searchable, filterable, and cached for quick repeat visits.</p></article>
+          <article class="feature reveal"><span class="icon">🪑</span><h3>Table orders &amp; rounds</h3><p>Keep adding rounds to an open table. Each one prints its own KOT.</p></article>
+          <article class="feature reveal"><span class="icon">🥡</span><h3>Parcel &amp; counter</h3><p>Save and print in one step, with fixed or custom parcel charges.</p></article>
+          <article class="feature reveal"><span class="icon">🧮</span><h3>GST billing</h3><p>GSTIN, CGST + SGST, tax-inclusive or tax-extra prices.</p></article>
+          <article class="feature reveal"><span class="icon">🖨️</span><h3>Any printer</h3><p>Prints through the browser, including Bluetooth thermal receipt printers.</p></article>
+          <article class="feature reveal"><span class="icon">🔐</span><h3>Daily staff code</h3><p>A 6-digit code that expires each day. Staff can’t change menu or prices.</p></article>
+          <article class="feature reveal"><span class="icon">📊</span><h3>Sales summary</h3><p>Orders, revenue and GST for today, plus bills from earlier dates.</p></article>
+          <article class="feature reveal"><span class="icon">✨</span><h3>AI menu import</h3><p>Photograph your printed menu, let an AI turn it into JSON, paste and publish.</p></article>
+          <article class="feature reveal"><span class="icon">🏠</span><h3>You own your data</h3><p>Each restaurant gets its own repository and Firebase project.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Roles -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">THREE ROLES</p>
+          <h2>The right screen for every person</h2>
+        </div>
+        <div class="roles">
+          <article class="role reveal">
+            <p class="kicker green">CUSTOMER</p>
+            <h3>No login</h3>
+            <ul><li>Browse the menu</li><li>Build an order</li><li>Show the order QR</li></ul>
+          </article>
+          <article class="role reveal">
+            <p class="kicker green">STAFF</p>
+            <h3>6-digit daily code</h3>
+            <ul><li>Scan customer orders</li><li>Print KOT and bills</li><li>Manage open tables</li></ul>
+          </article>
+          <article class="role reveal">
+            <p class="kicker green">OWNER</p>
+            <h3>Google sign-in</h3>
+            <ul><li>Everything staff can do</li><li>Menu, prices, photos, Sold Out</li><li>Staff code, GST, sales history</li></ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section class="section section-dark" id="architecture">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker light">ARCHITECTURE</p>
+          <h2>Simple by design</h2>
+          <p>A static website talks directly to Firebase. There is no application server to patch, scale or pay for.</p>
+        </div>
+
+        <div class="arch reveal">
+          <div class="arch-devices">
+            <div class="node"><span>📱</span><strong>Customer phone</strong><code>users.html</code><small>Public menu and cart</small></div>
+            <div class="handover"><span class="wire wire-h"></span><small>Order QR, phone to camera</small></div>
+            <div class="node"><span>🧑‍🍳</span><strong>Staff phone / tablet</strong><code>admin.html</code><small>Tables, KOT, billing</small></div>
+            <div class="node"><span>👤</span><strong>Owner</strong><code>admin.html</code><small>Menu, code, GST, sales</small></div>
+          </div>
+
+          <div class="arch-link"><span class="wire"></span><small>HTTPS · HTML, CSS, JS, photos</small></div>
+          <div class="arch-band">
+            <strong>GitHub Pages</strong>
+            <span>Static hosting · plain ES modules · no build step</span>
+          </div>
+
+          <div class="arch-link"><span class="wire"></span><small>Firebase SDK from the browser</small></div>
+          <div class="arch-cloud">
+            <p class="arch-cloud-title">Firebase project (one per restaurant) · guarded by Security Rules</p>
+            <div class="arch-services">
+              <div class="node"><span>🔑</span><strong>Authentication</strong><small>Google for owner, anonymous + code for staff</small></div>
+              <div class="node"><span>🗄️</span><strong>Cloud Firestore</strong><small>Menu, tables, bills, staff code</small></div>
+              <div class="node"><span>🖼️</span><strong>Cloud Storage</strong><small>Custom dish photos</small></div>
+            </div>
           </div>
         </div>
-        <div class="dialog-actions">
-          <button type="button" class="btn btn-outline" id="edit-order-btn">✏️ Edit This Round</button>
-          <button type="button" class="btn btn-primary" data-close-cart>Close</button>
+
+        <p class="arch-note reveal">Full diagrams, data model and security notes are in <a href="https://github.com/si-restaurant-management-system/si-restaurant-management-system..github.io/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a>.</p>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">GOING LIVE</p>
+          <h2>Set up in four steps</h2>
         </div>
-      </section>
+        <ol class="setup">
+          <li class="reveal"><b>01</b><h3>Copy the template</h3><p>Create the restaurant’s repository and turn on GitHub Pages.</p></li>
+          <li class="reveal"><b>02</b><h3>Connect Firebase</h3><p>Create the project, paste the config and publish the security rules.</p></li>
+          <li class="reveal"><b>03</b><h3>Import the menu</h3><p>Paste the AI-generated JSON, or add dishes one by one.</p></li>
+          <li class="reveal"><b>04</b><h3>Print table QRs</h3><p>Point each QR at <code>users.html?t=4</code> so the table is pre-selected.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section class="cta" id="contact">
+      <div class="wrap cta-inner reveal">
+        <div>
+          <h2>Bring it to your restaurant</h2>
+          <p>Tell us your restaurant’s name and number of tables, and we’ll help you set it up.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-light btn-large" href="https://wa.me/918073160196?text=Hi%2C%20I%20want%20the%20restaurant%20management%20system%20for%20my%20restaurant." target="_blank" rel="noopener">WhatsApp us</a>
+          <a class="btn btn-light btn-large" href="mailto:me@dhanushbattepati.in?subject=Restaurant%20Management%20System%20enquiry">Email us</a>
+        </div>
+        <ul class="contact-list">
+          <li><span>Phone</span><a href="tel:+918073160196">+91 80731 60196</a></li>
+          <li><span>Email</span><a href="mailto:me@dhanushbattepati.in">me@dhanushbattepati.in</a></li>
+          <li><span>Alternate</span><a href="mailto:dhanushbattepati@gmail.com">dhanushbattepati@gmail.com</a></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>South Indian Restaurant Management System</p>
+      <p><a href="users.html">Menu</a> · <a href="admin.html">Restaurant portal</a> · <a href="#top">Back to top</a></p>
     </div>
-  </dialog>
-  <script type="module" src="js/menu-app.js"></script>
+  </footer>
+
+  <script type="module" src="js/landing.js"></script>
 </body>
 </html>
