@@ -121,6 +121,9 @@ export function createBill(bill, firstNumber) {
 }
 
 const tableRef = (name) => doc(db, 'tables', name);
+// Customers can read this copy of a table, so it must never carry dishes or prices.
+const statusRef = (name) => doc(db, 'tableStatus', name);
+const publicStatus = ({ status, rounds, items }) => ({ status, rounds, lines: items.length, updatedAt: serverTimestamp() });
 
 export function watchTables(onTables, onError) {
   return onSnapshot(query(collection(db, 'tables'), where('status', 'in', ['open', 'bill_requested'])),
@@ -131,6 +134,7 @@ export function addRound(name, lines) {
   return transact(async (transaction) => {
     const next = withRound((await transaction.get(tableRef(name))).data(), lines);
     transaction.set(tableRef(name), { ...next, updatedAt: serverTimestamp() });
+    transaction.set(statusRef(name), publicStatus(next));
     return next;
   });
 }
@@ -141,6 +145,7 @@ export function requestTableBill(name) {
     assertTableUnchanged(table);
     const next = { ...table, status: 'bill_requested', updatedAt: serverTimestamp() };
     transaction.set(tableRef(name), next);
+    transaction.set(statusRef(name), publicStatus(next));
     return next;
   });
 }
@@ -157,6 +162,7 @@ export function settleTable({ name, extra, expected, makeBill, firstNumber }) {
     transaction.set(tableRef(name), {
       status: 'free', sessionId: table.sessionId, rounds: table.rounds, items, billId: target.id, updatedAt: serverTimestamp()
     });
+    transaction.set(statusRef(name), publicStatus({ status: 'free', rounds: table.rounds, items }));
     return { ...bill, createdAt: new Date() };
   });
 }
@@ -167,8 +173,13 @@ export function editTable(name, change) {
     const table = (await transaction.get(tableRef(name))).data();
     assertTableUnchanged(table);
     const items = change(table.items);
-    if (items.length) transaction.set(tableRef(name), { ...table, items, updatedAt: serverTimestamp() });
-    else transaction.delete(tableRef(name));
+    if (items.length) {
+      transaction.set(tableRef(name), { ...table, items, updatedAt: serverTimestamp() });
+      transaction.set(statusRef(name), publicStatus({ ...table, items }));
+    } else {
+      transaction.delete(tableRef(name));
+      transaction.delete(statusRef(name));
+    }
   });
 }
 

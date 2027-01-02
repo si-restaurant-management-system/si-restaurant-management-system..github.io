@@ -532,10 +532,10 @@ function syncCustomerTable(tableName) {
       import(`${FIREBASE_CDN}/firebase-firestore.js`)
     ]).then(([{ initializeApp }, { getFirestore, doc, onSnapshot }]) => {
       const db = getFirestore(initializeApp(firebaseConfig));
-      unsubscribeTable = onSnapshot(doc(db, 'tables', tableName), (snap) => {
+      unsubscribeTable = onSnapshot(doc(db, 'tableStatus', tableName), (snap) => {
         const data = snap.data();
         if (data && (data.status === 'open' || data.status === 'bill_requested')) {
-          const count = data.items ? data.items.length : 0;
+          const count = data.lines || 0;
           if (count > state.lastKnownItemCount) {
             state.lastKnownItemCount = count;
             if (state.ready && state.cart.size > 0) {

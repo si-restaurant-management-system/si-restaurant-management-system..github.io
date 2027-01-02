@@ -59,9 +59,17 @@ service cloud.firestore {
           && bill.items == request.resource.data.items;
       }
 
-      allow read: if true;
+      allow read: if isOwner() || isValidStaff();
       allow create: if isOwner() || (isValidStaff() && (request.resource.data.status == "open" || request.resource.data.status == "bill_requested"));
       allow update: if isOwner() || (isValidStaff() && (seats() || addsRound() || requestsBill() || settles()));
+      allow delete: if isOwner();
+    }
+
+    // Public copy that lets a customer's phone follow its table: no dishes or prices.
+    match /tableStatus/{tableId} {
+      allow get: if true;
+      allow create, update: if (isOwner() || isValidStaff())
+        && request.resource.data.keys().hasOnly(['status', 'rounds', 'lines', 'updatedAt']);
       allow delete: if isOwner();
     }
 

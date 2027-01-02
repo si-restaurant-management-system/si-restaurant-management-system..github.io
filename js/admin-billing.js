@@ -23,7 +23,10 @@ export function initBilling({ onError }) {
     customParcelFee: null,
     // null until the user opens or closes a category.
     openGroup: null,
-    saving: false
+    saving: false,
+    menuLoaded: false,
+    // A scanned order waiting for the menu.
+    pendingImport: null
   };
   let stopTables = null;
 
@@ -441,6 +444,23 @@ export function initBilling({ onError }) {
       return false;
     }
 
+    // A camera link can open the portal before the menu arrives.
+    if (!state.menuLoaded) {
+      state.pendingImport = raw;
+      return true;
+    }
+
+    // Anyone can make a QR, so take only the dish ID and quantity from it.
+    const accepted = order.items.flatMap((item) => {
+      const dish = state.menu.items.find((m) => m.id === item?.id);
+      const qty = item?.qty ?? 1;
+      return dish && dish.available !== false && Number.isInteger(qty) && qty > 0 ? [{ dish, qty }] : [];
+    });
+    if (!accepted.length) {
+      toast('Nothing in this QR can be ordered from the menu.');
+      return false;
+    }
+
     const tableList = tablesList();
     let targetTable = order.table;
     if (!tableList.includes(targetTable)) {
@@ -449,23 +469,18 @@ export function initBilling({ onError }) {
 
     const cart = cartOf(targetTable);
     let countAdded = 0;
-    for (const item of order.items) {
-      const menuItem = state.menu.items.find((m) => m.id === item.id) || item;
-      if (menuItem.available === false) continue;
-      const prev = cart.get(menuItem.id)?.qty || 0;
-      cart.set(menuItem.id, {
-        id: menuItem.id,
-        name: menuItem.name,
-        price: menuItem.price,
-        qty: prev + (item.qty || 1)
-      });
-      countAdded += item.qty || 1;
+    for (const { dish, qty } of accepted) {
+      const prev = cart.get(dish.id)?.qty || 0;
+      cart.set(dish.id, { id: dish.id, name: dish.name, price: dish.price, qty: prev + qty });
+      countAdded += qty;
     }
     state.carts.set(targetTable, cart);
 
     choose(targetTable);
     openSheet();
-    toast(`Loaded order from Customer QR for ${targetTable} (${countAdded} items).`);
+    const skipped = order.items.length - accepted.length;
+    toast(`Loaded order from Customer QR for ${targetTable} (${countAdded} items).`
+      + (skipped ? ` Skipped ${skipped} not available on the menu.` : ''));
     return true;
   }
 
@@ -645,6 +660,12 @@ export function initBilling({ onError }) {
       renderCatalog();
       renderBill();
       history.render();
+      state.menuLoaded = true;
+      if (state.pendingImport) {
+        const raw = state.pendingImport;
+        state.pendingImport = null;
+        importCustomerOrder(raw);
+      }
     },
     // Called after sign-in and again when the date changes.
     start(role) {
